@@ -37,12 +37,14 @@ jobs:
           IPTV2_NAME: ${{ vars.IPTV2_NAME }}
           COUNTRIES: ${{ vars.COUNTRIES || 'SE,UK,US,DK,NO' }}
         run: python scripts/build_epg.py "" epg.json
+      - name: Bygg profilsidor
+        run: python scripts/build_pages.py
       - name: Spara filerna
         run: |
           git config user.name "kanalkoll-bot"
           git config user.email "kanalkoll-bot@users.noreply.github.com"
           git add epg.json fixtures.json teams.json 2>/dev/null || true
-          git add -A -- '*.json'
+          git add -A -- '*.json' '*/index.html'
           git diff --cached --quiet && exit 0
           git commit -m "Uppdatera EPG och matcher"
           git pull --rebase -X theirs origin main

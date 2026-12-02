@@ -1,0 +1,16 @@
+{
+  "title": "Pappas matcher",
+  "settings": {
+    "countries": ["SE", "DK", "NO"],
+    "teams": [
+      {"id": "466", "name": "Sverige", "lg": "uefa.nations"},
+      {"id": "86", "name": "Real Madrid", "lg": "esp.1"},
+      {"id": "359", "name": "Arsenal", "lg": "eng.1"},
+      {"id": "3052", "name": "Kalmar FF", "lg": "swe.1"}
+    ],
+    "names": ["Kalmar HC"],
+    "leagues": []
+  },
+  "tvmWatch": ["Sverige"],
+  "numbers": {}
+}
