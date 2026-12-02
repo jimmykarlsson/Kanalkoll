@@ -45,14 +45,20 @@ def parse(lg, data):
 
 def main():
     now = datetime.now(timezone.utc)
-    d1, d2 = now.strftime("%Y%m%d"), (now + timedelta(days=DAYS)).strftime("%Y%m%d")
-    events, teams, ok = [], {}, 0
+    days = [(now + timedelta(days=i)).strftime("%Y%m%d") for i in range(DAYS)]
+    events, teams, ok, seen = [], {}, 0, set()
     for lg, sport in LEAGUES:
-        try:
-            events += parse(lg, get(f"{API}{sport}/{lg}/scoreboard?dates={d1}-{d2}&limit=500"))
-            ok += 1
-        except Exception as e:
-            print(f"{lg}: matcher misslyckades ({type(e).__name__})")
+        got, err = 0, ""
+        for day in days:
+            try:
+                for e in parse(lg, get(f"{API}{sport}/{lg}/scoreboard?dates={day}")):
+                    if e["id"] not in seen:
+                        seen.add(e["id"]); events.append(e); got += 1
+            except Exception as e:
+                err = f"{type(e).__name__} {getattr(e, 'code', '')}"
+            time.sleep(0.1)
+        ok += 1 if got or not err else 0
+        print(f"{lg}: {got} matcher" + (f" (fel: {err})" if err else ""))
         try:
             d = get(f"{API}{sport}/{lg}/teams?limit=500")
             ts = [(x.get("team") or x) for x in (((d.get("sports") or [{}])[0].get("leagues") or [{}])[0].get("teams") or [])]
