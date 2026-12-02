@@ -116,12 +116,14 @@ let TVM=[],CHANS=[];
 fetch('channels.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(d=>{CHANS=Array.isArray(d)?d:[]}).catch(()=>{});
 const chNorm=n=>fold(n).replace(/^\s*\|?[a-z]{2,3}\s*[:|]\s*/,'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').replace(/\b(uhd|fhd|hd|sd|4k|vip|hevc|h265|h264|1080p?|720p?|50fps|backup|raw)\b/g,' ').replace(/[^a-z0-9]/g,'');
 function readTvm(doc){const out=[];
- for(const img of doc.querySelectorAll('img,[aria-label],[title]')){const name=(img.alt||img.getAttribute('aria-label')||img.title||'').trim();if(!name||/bet|odds|spel|logo$/i.test(name))continue;
-  let el=img,txt='';for(let i=0;i<9&&el.parentElement;i++){el=el.parentElement;txt=el.innerText||el.textContent||'';if(/\d{1,2}[:.]\d{2}/.test(txt)&&/\S\s+[-–]\s+\S/.test(txt))break}
-  const tm=txt.match(/(\d{1,2})[:.](\d{2})/),line=(txt.split('\n').find(l=>/\S\s+[-–]\s+\S/.test(l))||'').trim(),m=line.match(/^(.+?)\s+[-–]\s+(.+)$/);
-  if(!tm||!m)continue;const k=tm[1].padStart(2,'0')+':'+tm[2]+'|'+fold(m[1])+'|'+fold(m[2]);
-  let row=out.find(x=>x.k===k);if(!row){row={k,time:tm[1].padStart(2,'0')+':'+tm[2],h:fold(m[1]),a:fold(m[2]),names:[]};out.push(row)}
-  if(!row.names.includes(name))row.names.push(name)}
+ for(const te of doc.querySelectorAll('[class*="event__info--time"]')){
+  let el=te;for(let i=0;i<8&&el.parentElement;i++){el=el.parentElement;if(el.querySelector('[class*="participant--away"]')&&el.querySelector('[class*="channel-logo"],[class*="channel-rt"],[class*="channel-text"]'))break}
+  const h=(el.querySelector('[class*="participant--home"]')||{}).textContent||'',a=(el.querySelector('[class*="participant--away"]')||{}).textContent||'';
+  const tm=(te.textContent||'').match(/(\d{1,2})[:.](\d{2})/);if(!tm||!h.trim()||!a.trim())continue;
+  const names=[...new Set([...el.querySelectorAll('[class*="channel-logo"][title],[class*="channel-rt"][title]')].map(x=>x.getAttribute('title').trim()).filter(Boolean))];
+  if(!names.length)el.querySelectorAll('[class*="channel-text"]').forEach(x=>{const t=(x.textContent||'').trim();if(t&&!names.includes(t))names.push(t)});
+  const time=tm[1].padStart(2,'0')+':'+tm[2],k=time+'|'+fold(h)+'|'+fold(a);
+  if(names.length&&!out.some(x=>x.k===k))out.push({k,time,h:fold(h.trim()),a:fold(a.trim()),names})}
  return out}
 function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if(!box){box=document.createElement('div');box.id='wgh';box.setAttribute('aria-hidden','true');box.style.cssText='position:absolute;left:-10000px;top:0;width:420px;height:10px;overflow:hidden';document.body.appendChild(box)}
  W.forEach((w,i)=>{if(box.querySelector(`[data-h="${i}"]`))return;const f=document.createElement('iframe');f.dataset.h=i;f.tabIndex=-1;f.style.cssText='width:420px;height:3000px;border:0';
@@ -129,12 +131,13 @@ function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if
   const poll=()=>{let rows=[];try{rows=readTvm(f.contentDocument)}catch(e){}if(rows.length&&rows.length!==last){last=rows.length;const k=new Set(TVM.map(x=>x.k));TVM=TVM.concat(rows.filter(x=>!k.has(x.k)));epgCache.clear();if(['','#matcher','#sok'].includes(location.hash)&&LOADED)route()}
    if(++n<30)setTimeout(poll,1500)};f.onload=()=>setTimeout(poll,1500)})}
 function tvmFor(ev){if(!TVM.length)return null;const hm=ev.t.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});const hk=keys(ev.home.name),ak=keys(ev.away.name);
- return TVM.find(x=>x.time===hm&&hasK(x.h,hk)&&hasK(x.a,ak))||null}
+ return TVM.find(x=>x.time===hm&&((hasK(x.h,hk)&&hasK(x.a,ak))||(hasK(x.h,ak)&&hasK(x.a,hk))))||null}
 function tvmChannels(ev){const tv=tvmFor(ev);if(!tv)return null;const want=tv.names.map(chNorm).filter(n=>n.length>=4);
  let hit=CHANS.filter(c=>c.cc==='SE'&&want.includes(chNorm(c.c)));
  if(!hit.length)hit=CHANS.filter(c=>c.cc==='SE'&&want.some(w=>w.length>=6&&chNorm(c.c)==='tv4'+w));
  const byP=[...new Map(hit.map(c=>[c.p+c.c,{c:c.c,cc:'SE',p:c.p||'IPTV'}])).values()];
- return byP.length?{names:byP.map(x=>x.c),src:'tvmatchen',byP,head:tv.names}:{names:tv.names,src:'tvmatchen'}}
+ const hs=new Set(hit.map(c=>chNorm(c.c)));const head=tv.names.filter(n=>{const w=chNorm(n);return hs.has(w)||hs.has('tv4'+w)});
+ return byP.length?{names:byP.map(x=>x.c),src:'tvmatchen',byP,head:head.length?head:tv.names}:{names:tv.names,src:'tvmatchen'}}
 let S=load(),EVENTS=[],SAMPLE=false,LOADED=false;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
