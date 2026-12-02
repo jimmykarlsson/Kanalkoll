@@ -64,7 +64,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v8</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v9</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -115,17 +115,20 @@ const allWidgets=()=>[...SHARED,...(S.widgets||[])];
 let TVM=[],CHANS=[];
 fetch('channels.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(d=>{CHANS=Array.isArray(d)?d:[]}).catch(()=>{});
 const chNorm=n=>fold(n).replace(/^\s*\|?[a-z]{2,3}\s*[:|]\s*/,'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').replace(/\b(uhd|fhd|hd|sd|4k|vip|hevc|h265|h264|1080p?|720p?|50fps|backup|raw)\b/g,' ').replace(/[^a-z0-9]/g,'');
-function readTvm(doc){const out=[];
- for(const te of doc.querySelectorAll('[class*="event__info--time"]')){
-  let el=te;for(let i=0;i<8&&el.parentElement;i++){el=el.parentElement;if(el.querySelector('[class*="participant--away"]')&&el.querySelector('[class*="channel-logo"],[class*="channel-rt"],[class*="channel-text"]'))break}
-  const h=(el.querySelector('[class*="participant--home"]')||{}).textContent||'',a=(el.querySelector('[class*="participant--away"]')||{}).textContent||'';
-  const tm=(te.textContent||'').match(/(\d{1,2})[:.](\d{2})/);if(!tm||!h.trim()||!a.trim())continue;
-  const names=[...new Set([...el.querySelectorAll('[class*="channel-logo"][title],[class*="channel-rt"][title]')].map(x=>x.getAttribute('title').trim()).filter(Boolean))];
-  if(!names.length)el.querySelectorAll('[class*="channel-text"]').forEach(x=>{const t=(x.textContent||'').trim();if(t&&!names.includes(t))names.push(t)});
-  let hh=+tm[1];const ap=(te.textContent||'').match(/\b([ap])\.?\s?m\b/i);if(ap){const pm=ap[1].toLowerCase()==='p';if(pm&&hh<12)hh+=12;if(!pm&&hh===12)hh=0}
-  const time=String(hh).padStart(2,'0')+':'+tm[2],k=time+'|'+fold(h)+'|'+fold(a);
-  if(names.length&&!out.some(x=>x.k===k))out.push({k,time,h:fold(h.trim()),a:fold(a.trim()),names})}
+function readTvm(doc){const out=[];const TM=/(\d{1,2})[:.](\d{2})\s*([ap])?\.?\s?m?\b/i;
+ for(const lg of doc.querySelectorAll('[title]')){const name=(lg.getAttribute('title')||'').trim();if(!name||name.length>40||/bet|odds/i.test(name))continue;
+  let el=lg,txt='';for(let i=0;i<10&&el.parentElement;i++){el=el.parentElement;txt=el.textContent||'';if(TM.test(txt)&&(el.querySelectorAll('[class*="articipant"]').length>=2||/\S\s+[-–]\s+\S/.test(txt)))break}
+  const tm=txt.match(TM);if(!tm)continue;
+  let teams=[...el.querySelectorAll('[class*="articipant"]')].filter(x=>!x.querySelector('[class*="articipant"]')).map(x=>(x.textContent||'').trim()).filter(Boolean);
+  if(teams.length<2){const mm=(el.innerText||txt).split('\n').map(l=>l.trim()).find(l=>/\S\s+[-–]\s+\S/.test(l));const m2=mm&&mm.match(/^(.+?)\s+[-–]\s+(.+)$/);if(m2)teams=[m2[1],m2[2]]}
+  if(teams.length<2)continue;
+  let hh=+tm[1];const aft=txt.slice(tm.index+tm[1].length+3,tm.index+tm[1].length+10);if(/^\s*p\.?\s?m/i.test(aft)&&hh<12)hh+=12;if(/^\s*a\.?\s?m/i.test(aft)&&hh===12)hh=0;
+  const time=String(hh).padStart(2,'0')+':'+tm[2],h=fold(teams[0]),a=fold(teams[1]),k=time+'|'+h+'|'+a;
+  let row=out.find(x=>x.k===k);if(!row){row={k,time,h,a,names:[]};out.push(row)}if(!row.names.includes(name))row.names.push(name)}
  return out}
+function dumpTvm(doc){const cls=new Set();doc.querySelectorAll('[class]').forEach(e=>String(e.className).split(/\s+/).forEach(c=>{if(/event|time|partic|channel|team|match/i.test(c))cls.add(c)}));
+ const t=doc.querySelector('[title]');let el=t;for(let i=0;i<5&&el&&el.parentElement;i++)el=el.parentElement;
+ return 'Klasser: '+[...cls].slice(0,40).join(' ')+'\n\nExempel: '+(el?el.outerHTML.replace(/\s+/g,' ').slice(0,1500):'inga [title]')}
 function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if(!box){box=document.createElement('div');box.id='wgh';box.setAttribute('aria-hidden','true');box.style.cssText='position:fixed;left:0;top:0;width:420px;height:100vh;overflow:hidden;opacity:0;pointer-events:none;z-index:-1';document.body.appendChild(box)}
  W.forEach((w,i)=>{if(box.querySelector(`[data-h="${i}"]`))return;const f=document.createElement('iframe');f.dataset.h=i;f.tabIndex=-1;f.style.cssText='width:420px;height:4000px;border:0';
   if(w.page)f.src=w.page;else f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+w.code+'</body></html>';box.appendChild(f);let n=0,last=0;
@@ -326,7 +329,7 @@ async function loadTeams(){
 function vTabla(){
  if(!allWidgets().length)return `<h2>Svensk TV-tablå</h2><p>Här visas tvmatchen.nu-tablåer med exakt kanal för varje match, t.ex. vilken TV4 Sport Live-kanal som visar vilken hockeymatch.</p>
  <p class="note">Gör så här: gå till tvmatchen.nu/widget, välj Sport (t.ex. Ishockey eller Fotboll), svenska, 24h och 3 dagar, fyll i formuläret och tryck Generera widget-kod. Klistra in koden under Inställningar, Tablå-widgets. Gör en per sport.</p><button class="btn" data-go="installningar">Till inställningarna</button>`;
- return `<h2>Svensk TV-tablå</h2><p class="note">Från tvmatchen.nu</p>`+allWidgets().map((w,i)=>`<h3 style="margin:18px 0 6px">${esc(w.name)}</h3><div class="wg" data-wg="${i}"></div>`).join('')}
+ return `<h2>Svensk TV-tablå</h2><p class="note">Från tvmatchen.nu · <button class="btn ghost small" id="diag">Teknisk info</button></p><pre id="diagout" style="white-space:pre-wrap;font-size:11px"></pre>`+allWidgets().map((w,i)=>`<h3 style="margin:18px 0 6px">${esc(w.name)}</h3><div class="wg" data-wg="${i}"></div>`).join('')}
 const VIEWS={matcher:vMatcher,sok:vSok,tabla:vTabla,installningar:vInst};
 function route(){
  const v=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'matcher';
@@ -352,6 +355,7 @@ document.addEventListener('click',async ev=>{
  if(b.id==='addc'){const c=$('#nc').value.trim().toUpperCase(),n=$('#nn').value.trim()||c;if(!c)return;if(![...BASE_COUNTRIES,...S.extra].some(x=>x[0]===c))S.extra.push([c,n]);if(!S.countries.includes(c))S.countries.push(c);save();return route()}
  if(b.dataset.addname!==undefined||b.id==='addname'){const n=(b.dataset.addname??$('#nname').value).trim();if(!n)return;S.names=[...new Set([...(S.names||[]),n])];save();toast(n+' bevakas');return route()}
  if(b.dataset.delname){S.names.splice(+b.dataset.delname,1);save();return route()}
+ if(b.id==='diag'){const f=document.querySelector('#wgh iframe[data-h="1"]')||document.querySelector('#wgh iframe');try{$('#diagout').textContent=dumpTvm(f.contentDocument)}catch(e){$('#diagout').textContent='Fel: '+e}return}
  if(b.id==='addwg'){const c=$('#wc').value.trim();if(!c)return toast('Klistra in koden först');S.widgets=[...(S.widgets||[]),{name:$('#wn').value.trim()||'Widget',code:c}];save();toast('Widget sparad');return route()}
  if(b.dataset.delwg){S.widgets.splice(+b.dataset.delwg,1);save();return route()}
  if(b.id==='exp'){const t=JSON.stringify(S);$('#io').value=t;try{await navigator.clipboard.writeText(t);toast('Inställningar kopierade')}catch(e){$('#io').select();toast('Markerat – kopiera själv')}return}
