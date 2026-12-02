@@ -2,7 +2,7 @@ name: Uppdatera EPG och matcher
 
 on:
   schedule:
-    - cron: "17 */4 * * *"   # var fjärde timme
+    - cron: "17 */6 * * *"   # var sjätte timme
   workflow_dispatch: {}        # kör manuellt från fliken Actions
 
 permissions:
@@ -37,11 +37,13 @@ jobs:
           IPTV2_NAME: ${{ vars.IPTV2_NAME }}
           COUNTRIES: ${{ vars.COUNTRIES || 'SE,UK,US' }}
         run: python scripts/build_epg.py "" epg.json
-      - name: Spara epg.json
+      - name: Spara filerna
         run: |
           git config user.name "kanalkoll-bot"
           git config user.email "kanalkoll-bot@users.noreply.github.com"
           git add epg.json fixtures.json teams.json 2>/dev/null || true
           git add -A -- '*.json'
-          git diff --cached --quiet || git commit -m "Uppdatera EPG"
+          git diff --cached --quiet && exit 0
+          git commit -m "Uppdatera EPG och matcher"
+          git pull --rebase -X theirs origin main
           git push
