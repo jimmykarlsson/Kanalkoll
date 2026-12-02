@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Hämtar kommande matcher och lag från ESPN:s öppna API och sparar fixtures.json och teams.json."""
-import json, sys, time, urllib.request
+import json, re, sys, time, urllib.request
+from html.parser import HTMLParser
+from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 
 API = "https://site.api.espn.com/apis/site/v2/sports/"
@@ -43,6 +45,56 @@ def parse(lg, data):
     return out
 
 
+SWE = {"SHL": "shl", "HockeyAllsvenskan": "hockeyallsvenskan"}
+
+
+class Rows(HTMLParser):
+    def __init__(self):
+        super().__init__(); self.rows, self.row, self.cell = [], None, None
+    def handle_starttag(self, tag, a):
+        if tag == "tr": self.row = []
+        elif tag in ("td", "th") and self.row is not None: self.cell = []
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self.cell is not None and self.row is not None:
+            self.row.append(re.sub(r"\s+", " ", "".join(self.cell)).strip()); self.cell = None
+        elif tag == "tr" and self.row is not None:
+            self.rows.append(self.row); self.row = None
+    def handle_data(self, d):
+        if self.cell is not None: self.cell.append(d)
+
+
+def swehockey(days):
+    """Svensk hockey (SHL, HockeyAllsvenskan) från stats.swehockey.se, dag för dag."""
+    tz, out = ZoneInfo("Europe/Stockholm"), []
+    for day in days[:10]:
+        iso = f"{day[:4]}-{day[4:6]}-{day[6:]}"
+        req = urllib.request.Request(f"https://stats.swehockey.se/GamesByDate/{iso}/ByTime/90", headers={"User-Agent": "Mozilla/5.0 (Kanalkoll)"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                html = r.read().decode("utf-8", "replace")
+        except Exception as e:
+            print(f"swehockey {iso}: fel ({type(e).__name__})"); continue
+        p = Rows(); p.feed(html); lg = None
+        for row in p.rows:
+            cells = [c for c in row if c]
+            if not cells: continue
+            if not re.fullmatch(r"\d{1,2}:\d{2}", cells[0]):
+                head = cells[0].split(",")[0].strip()
+                lg = SWE.get(head) if len(cells) <= 2 else lg
+                if len(cells) <= 2: continue
+            if not lg or len(cells) < 2 or not re.fullmatch(r"\d{1,2}:\d{2}", cells[0]): continue
+            m = re.match(r"(.+?)\s+-\s+(.+)", cells[1])
+            if not m: continue
+            hh, mm = map(int, cells[0].split(":"))
+            t = datetime(int(day[:4]), int(day[4:6]), int(day[6:]), hh, mm, tzinfo=tz).astimezone(timezone.utc)
+            h, a = m.group(1).strip(), m.group(2).strip()
+            out.append({"id": f"se-{day}-{h}", "lg": lg, "t": t.strftime("%Y-%m-%dT%H:%MZ"), "home": {"id": "se:" + h, "name": h},
+                        "away": {"id": "se:" + a, "name": a}, "us": [], "state": "pre", "detail": ""})
+        time.sleep(0.5)
+    print(f"Svensk hockey: {len(out)} matcher")
+    return out
+
+
 def main():
     now = datetime.now(timezone.utc)
     days = [(now + timedelta(days=i)).strftime("%Y%m%d") for i in range(DAYS)]
@@ -66,6 +118,10 @@ def main():
         except Exception as e:
             print(f"{lg}: lag misslyckades ({type(e).__name__})")
         time.sleep(0.3)
+    try:
+        events += swehockey(days)
+    except Exception as e:
+        print(f"Svensk hockey misslyckades ({type(e).__name__})")
     if not ok:
         sys.exit("Inga matcher kunde hämtas.")
     with open("fixtures.json", "w", encoding="utf-8") as f:

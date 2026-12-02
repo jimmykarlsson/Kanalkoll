@@ -101,7 +101,7 @@ const BASE_COUNTRIES=[['SE','Sverige'],['UK','Storbritannien'],['US','USA']];
 const ALIAS={sverige:'sweden',england:'england',spanien:'spain',tyskland:'germany',frankrike:'france',italien:'italy',norge:'norway',danmark:'denmark',finland:'finland',holland:'netherlands',nederländerna:'netherlands',portugal:'portugal',skottland:'scotland',schweiz:'switzerland',österrike:'austria',belgien:'belgium',polen:'poland',kroatien:'croatia'};
 const KEY='kanalkoll.v1';
 const DEF={countries:['SE','UK','US'],extra:[],teams:[],leagues:[],custom:{},widgets:[],names:[]};
-const INFO_TERMS={shl:'shl',hockeyallsvenskan:'hockeyallsvenskan','swe.cup':'svenska cupen'};
+const INFO_TERMS={'swe.cup':'svenska cupen'};
 const TEAM_ALIAS={'manchester city':['man city','manchester city'],'manchester united':['man utd','man united','manchester united'],'tottenham hotspur':['tottenham','spurs'],
  'wolverhampton wanderers':['wolves','wolverhampton'],'paris saint-germain':['psg','paris sg','paris saint'],'internazionale':['inter'],'inter milan':['inter'],'bayern munich':['bayern'],
  'atletico madrid':['atletico'],'real madrid':['real madrid'],'ac milan':['milan'],'brighton & hove albion':['brighton'],'west ham united':['west ham'],'newcastle united':['newcastle'],
@@ -128,15 +128,20 @@ const HL=/highlight|hlts|hojdpunkt|review|stories|\bshow\b|legends|greatest|clas
 const LGKEY={'eng.1':/premier league/,'esp.1':/la ?liga|spanska/,'ita.1':/serie a|italienska/,'ger.1':/bundesliga/,'fra.1':/ligue 1|franska/,
  'uefa.champions':/champions league/,'uefa.europa':/europa league/,'uefa.europa.conf':/conference league/,'eng.fa':/fa.?cup/,'eng.league_cup':/carabao|league cup|ligacup/,
  'esp.copa_del_rey':/copa del rey|spanska cupen/,'ger.dfb_pokal':/dfb|pokal|tyska cupen/,'swe.1':/allsvenskan/,'swe.2':/superettan/,'nhl':/nhl/,'nfl':/nfl/,
- 'uefa.nations':/nations league/,'uefa.euroq':/em-kval|euro.*qualif/,'fifa.friendly':/landskamp|friendly|vanskap/};
-function epgFor(ev){if(epgCache.has(ev.id))return epgCache.get(ev.id);
+ 'uefa.nations':/nations league/,'shl':/\bshl\b/,'hockeyallsvenskan':/hockeyallsvenskan/,'uefa.euroq':/em-kval|euro.*qualif/,'fifa.friendly':/landskamp|friendly|vanskap/};
+const exCache=new Map();let CLAIM=null;
+function exactFor(ev){if(exCache.has(ev.id))return exCache.get(ev.id);
  const t=ev.t/1000,hk=keys(ev.home.name),ak=keys(ev.away.name);
- let r=EPG.filter(p=>!HL.test(p.xt)&&p.s<=t+900&&p.e>=t+1800&&p.s>=t-14400&&(()=>{const h=hasK(p.x,hk),a=hasK(p.x,ak);return (h&&a)||((h||a)&&p.e-p.s>=5100)})());
+ const r=EPG.filter(p=>!HL.test(p.xt)&&p.s<=t+900&&p.e>=t+1800&&p.s>=t-14400&&(()=>{const h=hasK(p.x,hk),a=hasK(p.x,ak);return (h&&a)||((h||a)&&p.e-p.s>=5100)})());
+ exCache.set(ev.id,r);return r}
+function epgFor(ev){if(epgCache.has(ev.id))return epgCache.get(ev.id);
+ if(!CLAIM){CLAIM=new Set();for(const e of EVENTS)for(const p of exactFor(e))CLAIM.add(p.c+'|'+p.s)}
+ const t=ev.t/1000;let r=exactFor(ev);
  const haveCC=new Set(r.map(p=>p.cc)),kw=LGKEY[ev.lg];
- if(kw){const g=EPG.filter(p=>!haveCC.has(p.cc)&&!HL.test(p.x)&&kw.test(p.xt)&&p.s>=t-2700&&p.s<=t+600).map(p=>({...p,guess:true}));r=r.concat(g)}
+ if(kw){const g=EPG.filter(p=>!haveCC.has(p.cc)&&!CLAIM.has(p.c+'|'+p.s)&&!HL.test(p.x)&&kw.test(p.xt)&&p.s>=t-2700&&p.s<=t+600).map(p=>({...p,guess:true}));r=r.concat(g)}
  epgCache.set(ev.id,r);return r}
 async function loadEpg(){try{const r=await fetch('epg.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
- EPG=(d.items||[]).map(p=>{const dd=String(p.d||'').replace(/<[^>]*>?/g,' ');return {...p,d:dd,xt:fold(p.t),x:fold(p.t+' '+dd)}});EPG_AT=d.updated||0;epgCache.clear();
+ EPG=(d.items||[]).map(p=>{const dd=String(p.d||'').replace(/<[^>]*>?/g,' ');return {...p,d:dd,xt:fold(p.t),x:fold(p.t+' '+dd)}});EPG_AT=d.updated||0;epgCache.clear();exCache.clear();CLAIM=null;
  for(const c of d.countries||[])if(![...BASE_COUNTRIES,...S.extra].some(x=>x[0]===c))S.extra.push([c,c]);}catch(e){}}
 function provRows(cc,ps){const by=new Map();for(const p of ps){const k=(p.p||'IPTV')+(p.guess?' · trolig':'');if(!by.has(k))by.set(k,new Set());by.get(k).add(p.c)}
  return [...by].map(([pv,set])=>`<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${[...set].map(x=>`<button class="chip" data-copy="${esc(x)}">${esc(x)}</button>`).join('')}<span class="chip src">${esc(pv)}</span></div></div>`).join('')}
@@ -196,13 +201,17 @@ function banner(){
  $('#banner').innerHTML=SAMPLE?`<div class="banner"><b>Förhandsvisning med exempeldata.</b> Den här sidan får inte hämta data utifrån här. När appen ligger på GitHub Pages hämtas riktiga matcher och kanaler ur din IPTV-tablå.</div>`:'';
 }
 const favIds=()=>new Set(S.teams.map(t=>t.id));
-function isMine(e){const f=favIds();return f.has(e.home.id)||f.has(e.away.id)||S.leagues.includes(e.lg)}
+const HOCKEY_LG=new Set(['shl','hockeyallsvenskan']);
+function nameHit(e){const hn=fold(e.home.name),an=fold(e.away.name);
+ return (S.names||[]).some(n=>(!HKEY[n]||HOCKEY_LG.has(e.lg))&&termsOf(n).some(t=>{t=fold(t);return hn.includes(t)||an.includes(t)}))}
+function isMine(e){const f=favIds();return f.has(e.home.id)||f.has(e.away.id)||S.leagues.includes(e.lg)||nameHit(e)}
 function dayLabel(t){const a=new Date();a.setHours(0,0,0,0);const b=new Date(t);b.setHours(0,0,0,0);const n=Math.round((b-a)/864e5);
  return n===0?'Idag':n===1?'Imorgon':t.toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase())}
 function matchHTML(e){
- const f=favIds();const tn=x=>`<span class="${f.has(x.id)?'fav':''}">${esc(x.name)}</span>`;
+ const f=favIds();const tn=x=>`<span class="${f.has(x.id)||nameHit({home:x,away:x,lg:e.lg})?'fav':''}">${esc(x.name)}</span>`;
  const live=e.state==='in'?`<small>${esc(e.detail||'Pågår')}</small>`:'';
- const rows=S.countries.map(cc=>{const c=channels(e,cc);
+ const chs=S.countries.map(cc=>[cc,channels(e,cc)]);const any=chs.some(([,c])=>c.names.length);
+ const rows=chs.map(([cc,c])=>{if(any&&!c.names.length)return '';
   if(c.byP)return provRows(cc,c.byP);
   return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${c.names.length?c.names.map(n=>`<button class="chip" data-copy="${esc(n)}">${esc(n)}</button>`).join(''):'<span class="chip src">ingen känd kanal</span>'}${c.src?`<span class="chip src">${esc(c.src)}</span>`:''}</div></div>`}).join('');
  return `<div class="m"><div class="time">${esc(e.t.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'}))}${live}</div><div><div class="teams">${tn(e.home)} – ${tn(e.away)}</div><div class="lg">${esc(LG[e.lg]?.n||e.lg)}</div></div><div class="chs">${rows}</div></div>`;
