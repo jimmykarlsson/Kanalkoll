@@ -131,7 +131,8 @@ function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if
 function tvmFor(ev){if(!TVM.length)return null;const hm=ev.t.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});const hk=keys(ev.home.name),ak=keys(ev.away.name);
  return TVM.find(x=>x.time===hm&&hasK(x.h,hk)&&hasK(x.a,ak))||null}
 function tvmChannels(ev){const tv=tvmFor(ev);if(!tv)return null;const want=tv.names.map(chNorm).filter(n=>n.length>=4);
- const hit=CHANS.filter(c=>c.cc==='SE'&&want.some(w=>{const n=chNorm(c.c);return n===w||(w.length>=6&&n.endsWith(w))}));
+ let hit=CHANS.filter(c=>c.cc==='SE'&&want.includes(chNorm(c.c)));
+ if(!hit.length)hit=CHANS.filter(c=>c.cc==='SE'&&want.some(w=>w.length>=6&&chNorm(c.c)==='tv4'+w));
  const byP=[...new Map(hit.map(c=>[c.p+c.c,{c:c.c,cc:'SE',p:(c.p||'IPTV')+' · tvmatchen'}])).values()];
  return byP.length?{names:byP.map(x=>x.c),src:'tvmatchen',byP}:{names:tv.names,src:'tvmatchen'}}
 let S=load(),EVENTS=[],SAMPLE=false,LOADED=false;
