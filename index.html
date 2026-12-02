@@ -133,8 +133,8 @@ function tvmFor(ev){if(!TVM.length)return null;const hm=ev.t.toLocaleTimeString(
 function tvmChannels(ev){const tv=tvmFor(ev);if(!tv)return null;const want=tv.names.map(chNorm).filter(n=>n.length>=4);
  let hit=CHANS.filter(c=>c.cc==='SE'&&want.includes(chNorm(c.c)));
  if(!hit.length)hit=CHANS.filter(c=>c.cc==='SE'&&want.some(w=>w.length>=6&&chNorm(c.c)==='tv4'+w));
- const byP=[...new Map(hit.map(c=>[c.p+c.c,{c:c.c,cc:'SE',p:(c.p||'IPTV')+' · tvmatchen'}])).values()];
- return byP.length?{names:byP.map(x=>x.c),src:'tvmatchen',byP}:{names:tv.names,src:'tvmatchen'}}
+ const byP=[...new Map(hit.map(c=>[c.p+c.c,{c:c.c,cc:'SE',p:c.p||'IPTV'}])).values()];
+ return byP.length?{names:byP.map(x=>x.c),src:'tvmatchen',byP,head:tv.names}:{names:tv.names,src:'tvmatchen'}}
 let S=load(),EVENTS=[],SAMPLE=false,LOADED=false;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -239,6 +239,7 @@ function matchHTML(e){
  const live=e.state==='in'?`<small>${esc(e.detail||'Pågår')}</small>`:'';
  const chs=S.countries.map(cc=>[cc,channels(e,cc)]);const any=chs.some(([,c])=>c.names.length);
  const rows=chs.map(([cc,c])=>{if(any&&!c.names.length)return '';
+  if(c.head)return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names"><b style="padding:5px 0">${esc(c.head.join(' / '))}</b><span class="chip src">kanal enligt tvmatchen</span></div></div>`+provRows(cc,c.byP).replace(/<span class="cc"[^>]*>[^<]*<\/span>/g,'<span class="cc" style="visibility:hidden">'+esc(cc)+'</span>');
   if(c.byP)return provRows(cc,c.byP);
   return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${c.names.length?c.names.map(n=>`<button class="chip" data-copy="${esc(n)}">${esc(n)}</button>`).join(''):'<span class="chip src">ingen känd kanal</span>'}${c.src?`<span class="chip src">${esc(c.src)}</span>`:''}</div></div>`}).join('');
  return `<div class="m"><div class="time">${esc(e.t.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'}))}${live}</div><div><div class="teams">${tn(e.home)} – ${tn(e.away)}</div><div class="lg">${esc(LG[e.lg]?.n||e.lg)}</div></div><div class="chs">${rows}</div></div>`;
