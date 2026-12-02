@@ -304,10 +304,10 @@ function route(){
  if(v==='tabla')mountWidgets();
  if(v==='sok'){const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}
 }
-function mountWidgets(){const W=allWidgets();document.querySelectorAll('[data-wg]').forEach(box=>{const w=W[+box.dataset.wg];if(!w)return;
-  const t=document.createElement('template');t.innerHTML=w.code;
-  t.content.querySelectorAll('script').forEach(o=>{const n=document.createElement('script');for(const a of o.attributes)n.setAttribute(a.name,a.value);n.textContent=o.textContent;o.replaceWith(n)});
-  box.appendChild(t.content)})}
+function mountWidgets(){const W=allWidgets();document.querySelectorAll('[data-wg]').forEach(box=>{const w=W[+box.dataset.wg];if(!w||box.firstChild)return;
+  const f=document.createElement('iframe');f.title=w.name;f.style.cssText='width:100%;height:640px;border:0;display:block';
+  f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>body{margin:0}</style></head><body>'+w.code+'</body></html>';
+  box.appendChild(f);let n=0;const fit=()=>{try{const h=f.contentDocument.documentElement.scrollHeight;if(h>100)f.style.height=h+'px'}catch(e){}if(++n<40&&f.isConnected)setTimeout(fit,750)};f.onload=fit})}
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('button,[data-go]');if(!b)return;
