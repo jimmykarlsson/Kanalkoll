@@ -108,7 +108,7 @@ const TEAM_ALIAS={'manchester city':['man city','manchester city'],'manchester u
  'leeds united':['leeds'],'sheffield united':['sheffield'],'borussia dortmund':['dortmund','bvb'],'bayer leverkusen':['leverkusen'],'real sociedad':['sociedad'],'athletic club':['athletic','bilbao'],
  'new york rangers':['rangers'],'new york islanders':['islanders']};
 const STOP=new Set(['club','city','united','town','hotspur','sporting','real','athletic','wanderers','rovers','albion','county','olympique','borussia','calcio','football','hockey']);
-let EPG=[],EPG_AT=0;
+let EPG=[],EPG_AT=0,TEAMS=null;
 let S=load(),EVENTS=[],SAMPLE=false,LOADED=false;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -161,10 +161,17 @@ function parse(lg,data){
 async function fetchAll(){
  const now=new Date(),end=new Date(+now+14*864e5);
  let done=0;const st=$('#status');
+ try{const r=await fetch('fixtures.json?'+Date.now(),{cache:'no-store'});if(r.ok){const d=await r.json();
+  if((d.events||[]).length){EVENTS=d.events.map(e=>({...e,t:new Date(e.t),us:e.us||[]}));SAMPLE=false;
+   st.textContent=`Matcher ${new Date(d.updated*1000).toLocaleString('sv-SE',{weekday:'short',hour:'2-digit',minute:'2-digit'})}`;
+   return finish(st)}}}catch(e){}
  const res=await Promise.allSettled(LEAGUES.map(l=>fetch(`${API}${l.s}/${l.k}/scoreboard?dates=${ymd(now)}-${ymd(end)}&limit=400`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{st.textContent=`Hämtar matcher… ${++done}/${LEAGUES.length}`;return parse(l.k,d)})));
  const ok=res.filter(r=>r.status==='fulfilled');
  if(!ok.length){SAMPLE=true;EVENTS=sample();st.textContent='Exempeldata';}
  else{EVENTS=ok.flatMap(r=>r.value);st.textContent=`Uppdaterad ${new Date().toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'})} · ${ok.length}/${LEAGUES.length} ligor`;}
+ return finish(st);
+}
+async function finish(st){
  await loadEpg();if(EPG.length)st.textContent+=` · IPTV-tablå ${new Date(EPG_AT*1000).toLocaleString('sv-SE',{weekday:'short',hour:'2-digit',minute:'2-digit'})}`;
  EVENTS=EVENTS.filter(e=>e.state!=='post'&&+e.t>Date.now()-3*36e5).sort((a,b)=>a.t-b.t);
  LOADED=true;banner();route();
@@ -249,6 +256,8 @@ function pickerHTML(){
 async function loadTeams(){
  pickTeams=[];const p=$('#picker');if(p)p.innerHTML=pickerHTML();
  const l=LG[pickLg];
+ try{if(!TEAMS){const r=await fetch('teams.json?'+Date.now(),{cache:'no-store'});TEAMS=r.ok?await r.json():{}}}catch(e){TEAMS={}}
+ if(TEAMS&&(TEAMS[pickLg]||[]).length){pickTeams=TEAMS[pickLg];const q3=$('#picker');if(q3)q3.innerHTML=pickerHTML();return}
  try{const r=await fetch(`${API}${l.s}/${l.k}/teams?limit=500`);const d=await r.json();
   pickTeams=(d.sports?.[0]?.leagues?.[0]?.teams||[]).map(x=>x.team||x).map(x=>({id:x.id,name:x.displayName})).sort((a,b)=>a.name.localeCompare(b.name,'sv'));}
  catch(e){const seen=new Map();EVENTS.filter(e=>e.lg===pickLg).forEach(e=>[e.home,e.away].forEach(x=>seen.set(x.id,x)));pickTeams=[...seen.values()];}
