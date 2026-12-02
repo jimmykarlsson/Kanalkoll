@@ -108,7 +108,9 @@ const TEAM_ALIAS={'manchester city':['man city','manchester city'],'manchester u
  'leeds united':['leeds'],'sheffield united':['sheffield'],'borussia dortmund':['dortmund','bvb'],'bayer leverkusen':['leverkusen'],'real sociedad':['sociedad'],'athletic club':['athletic','bilbao'],
  'new york rangers':['rangers'],'new york islanders':['islanders']};
 const STOP=new Set(['club','city','united','town','hotspur','sporting','real','athletic','wanderers','rovers','albion','county','olympique','borussia','calcio','football','hockey']);
-let EPG=[],EPG_AT=0,TEAMS=null;
+let EPG=[],EPG_AT=0,TEAMS=null,SHARED=[];
+fetch('widgets.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(d=>{SHARED=Array.isArray(d)?d:[];if(location.hash==='#tabla')route()}).catch(()=>{});
+const allWidgets=()=>[...SHARED,...(S.widgets||[])];
 let S=load(),EVENTS=[],SAMPLE=false,LOADED=false;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -290,9 +292,9 @@ async function loadTeams(){
  const q2=$('#picker');if(q2)q2.innerHTML=pickTeams.length?pickerHTML():'<p class="note">Inga lag hittades för den här ligan just nu.</p>';
 }
 function vTabla(){
- if(!(S.widgets||[]).length)return `<h2>Svensk TV-tablå</h2><p>Här visas tvmatchen.nu-tablåer med exakt kanal för varje match, t.ex. vilken TV4 Sport Live-kanal som visar vilken hockeymatch.</p>
+ if(!allWidgets().length)return `<h2>Svensk TV-tablå</h2><p>Här visas tvmatchen.nu-tablåer med exakt kanal för varje match, t.ex. vilken TV4 Sport Live-kanal som visar vilken hockeymatch.</p>
  <p class="note">Gör så här: gå till tvmatchen.nu/widget, välj Sport (t.ex. Ishockey eller Fotboll), svenska, 24h och 3 dagar, fyll i formuläret och tryck Generera widget-kod. Klistra in koden under Inställningar, Tablå-widgets. Gör en per sport.</p><button class="btn" data-go="installningar">Till inställningarna</button>`;
- return `<h2>Svensk TV-tablå</h2><p class="note">Från tvmatchen.nu</p>`+S.widgets.map((w,i)=>`<h3 style="margin:18px 0 6px">${esc(w.name)}</h3><div class="wg" data-wg="${i}"></div>`).join('')}
+ return `<h2>Svensk TV-tablå</h2><p class="note">Från tvmatchen.nu</p>`+allWidgets().map((w,i)=>`<h3 style="margin:18px 0 6px">${esc(w.name)}</h3><div class="wg" data-wg="${i}"></div>`).join('')}
 const VIEWS={matcher:vMatcher,sok:vSok,tabla:vTabla,installningar:vInst};
 function route(){
  const v=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'matcher';
@@ -302,7 +304,7 @@ function route(){
  if(v==='tabla')mountWidgets();
  if(v==='sok'){const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}
 }
-function mountWidgets(){document.querySelectorAll('[data-wg]').forEach(box=>{const w=S.widgets[+box.dataset.wg];if(!w)return;
+function mountWidgets(){const W=allWidgets();document.querySelectorAll('[data-wg]').forEach(box=>{const w=W[+box.dataset.wg];if(!w)return;
   const t=document.createElement('template');t.innerHTML=w.code;
   t.content.querySelectorAll('script').forEach(o=>{const n=document.createElement('script');for(const a of o.attributes)n.setAttribute(a.name,a.value);n.textContent=o.textContent;o.replaceWith(n)});
   box.appendChild(t.content)})}
