@@ -122,7 +122,8 @@ function readTvm(doc){const out=[];
   const tm=(te.textContent||'').match(/(\d{1,2})[:.](\d{2})/);if(!tm||!h.trim()||!a.trim())continue;
   const names=[...new Set([...el.querySelectorAll('[class*="channel-logo"][title],[class*="channel-rt"][title]')].map(x=>x.getAttribute('title').trim()).filter(Boolean))];
   if(!names.length)el.querySelectorAll('[class*="channel-text"]').forEach(x=>{const t=(x.textContent||'').trim();if(t&&!names.includes(t))names.push(t)});
-  const time=tm[1].padStart(2,'0')+':'+tm[2],k=time+'|'+fold(h)+'|'+fold(a);
+  let hh=+tm[1];const ap=(te.textContent||'').match(/\b([ap])\.?\s?m\b/i);if(ap){const pm=ap[1].toLowerCase()==='p';if(pm&&hh<12)hh+=12;if(!pm&&hh===12)hh=0}
+  const time=String(hh).padStart(2,'0')+':'+tm[2],k=time+'|'+fold(h)+'|'+fold(a);
   if(names.length&&!out.some(x=>x.k===k))out.push({k,time,h:fold(h.trim()),a:fold(a.trim()),names})}
  return out}
 function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if(!box){box=document.createElement('div');box.id='wgh';box.setAttribute('aria-hidden','true');box.style.cssText='position:absolute;left:-10000px;top:0;width:420px;height:10px;overflow:hidden';document.body.appendChild(box)}
