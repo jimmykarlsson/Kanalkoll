@@ -11,7 +11,8 @@ Visar när dina lag spelar och på vilken kanal, med kanalnamnen exakt som de he
    - `IPTV_HOST` = `http://worldiptv.me:8080`
    - `IPTV_USER` = ditt användarnamn
    - `IPTV_PASS` = ditt lösenord
-2. Valfritt: under fliken **Variables**, `COUNTRIES` = t.ex. `SE,UK,US,DK` (landsprefixen i din kanallista).
+   - Andra IPTV (valfri): `IPTV2_HOST`, `IPTV2_USER`, `IPTV2_PASS`
+2. Valfritt: under fliken **Variables**, `IPTV_NAME` / `IPTV2_NAME` = namn som visas i appen (t.ex. `World`). Valfritt: , `COUNTRIES` = t.ex. `SE,UK,US,DK` (landsprefixen i din kanallista).
 3. **Actions → Uppdatera EPG → Run workflow**. Efter någon minut finns `epg.json` i repot.
 4. **Settings → Pages → Deploy from a branch → main / root**. Appen finns sedan på `https://<användarnamn>.github.io/<repo>/`.
 

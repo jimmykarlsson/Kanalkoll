@@ -26,6 +26,11 @@ jobs:
           IPTV_HOST: ${{ secrets.IPTV_HOST }}
           IPTV_USER: ${{ secrets.IPTV_USER }}
           IPTV_PASS: ${{ secrets.IPTV_PASS }}
+          IPTV2_HOST: ${{ secrets.IPTV2_HOST }}
+          IPTV2_USER: ${{ secrets.IPTV2_USER }}
+          IPTV2_PASS: ${{ secrets.IPTV2_PASS }}
+          IPTV_NAME: ${{ vars.IPTV_NAME }}
+          IPTV2_NAME: ${{ vars.IPTV2_NAME }}
           COUNTRIES: ${{ vars.COUNTRIES || 'SE,UK,US' }}
         run: python scripts/build_epg.py "" epg.json
       - name: Spara epg.json

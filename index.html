@@ -131,10 +131,11 @@ function epgFor(ev){if(epgCache.has(ev.id))return epgCache.get(ev.id);
 async function loadEpg(){try{const r=await fetch('epg.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
  EPG=(d.items||[]).map(p=>({...p,x:fold(p.t+' '+(p.d||''))}));EPG_AT=d.updated||0;epgCache.clear();
  for(const c of d.countries||[])if(![...BASE_COUNTRIES,...S.extra].some(x=>x[0]===c))S.extra.push([c,c]);}catch(e){}}
+function provRows(cc,ps){const by=new Map();for(const p of ps){const k=p.p||'IPTV';if(!by.has(k))by.set(k,new Set());by.get(k).add(p.c)}
+ return [...by].map(([pv,set])=>`<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${[...set].map(x=>`<button class="chip" data-copy="${esc(x)}">${esc(x)}</button>`).join('')}<span class="chip src">${esc(pv)}</span></div></div>`).join('')}
 function groupProgs(ps){const m=new Map();for(const p of ps){const k=Math.round(p.s/900)+'|'+fold(p.t).replace(/[^a-z0-9]/g,'').slice(0,40);if(!m.has(k))m.set(k,{t:new Date(p.s*1000),title:p.t,d:p.d,ps:[]});m.get(k).ps.push(p)}return [...m.values()].sort((a,b)=>a.t-b.t)}
 function progHTML(g){
- const rows=S.countries.map(cc=>{const n=[...new Set(g.ps.filter(p=>p.cc===cc).map(p=>p.c))];if(!n.length)return '';
-  return `<div class="ch"><span class="cc">${esc(cc)}</span><div class="names">${n.map(x=>`<button class="chip" data-copy="${esc(x)}">${esc(x)}</button>`).join('')}<span class="chip src">IPTV</span></div></div>`}).join('');
+ const rows=S.countries.map(cc=>{const ps=g.ps.filter(p=>p.cc===cc);return ps.length?provRows(cc,ps):''}).join('');
  if(!rows)return '';
  return `<div class="m"><div class="time">${esc(g.t.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'}))}</div><div><div class="teams">${esc(g.title)}</div><div class="lg">${esc((g.d||'').slice(0,90))}</div></div><div class="chs">${rows}</div></div>`}
 function mixedHTML(evs,groups){const items=[...evs.map(e=>({t:e.t,h:()=>matchHTML(e)})),...groups.map(g=>({t:g.t,h:()=>progHTML(g)}))].sort((a,b)=>a.t-b.t);
@@ -143,8 +144,8 @@ function extraProgs(terms,evs){const used=new Set(evs.flatMap(e=>epgFor(e)));con
  return groupProgs(EPG.filter(p=>!used.has(p)&&p.e*1000>Date.now()&&tt.some(t=>p.x.includes(t))))}
 
 function channels(ev,cc){
- const ep=[...new Set(epgFor(ev).filter(p=>p.cc===cc).map(p=>p.c))];
- if(ep.length)return {names:ep,src:'IPTV'};
+ const ep=epgFor(ev).filter(p=>p.cc===cc);
+ if(ep.length)return {names:[...new Set(ep.map(p=>p.c))],src:[...new Set(ep.map(p=>p.p||'IPTV'))].join(' + '),byP:ep};
  const o=S.custom[ev.lg+'|'+cc];
  if(o)return {names:o.split(/\s*[\/·]\s*/),src:'egen'};
  if(cc==='US'&&ev.us.length)return {names:ev.us,src:'ESPN'};
@@ -187,6 +188,7 @@ function matchHTML(e){
  const f=favIds();const tn=x=>`<span class="${f.has(x.id)?'fav':''}">${esc(x.name)}</span>`;
  const live=e.state==='in'?`<small>${esc(e.detail||'Pågår')}</small>`:'';
  const rows=S.countries.map(cc=>{const c=channels(e,cc);
+  if(c.byP)return provRows(cc,c.byP);
   return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${c.names.length?c.names.map(n=>`<button class="chip" data-copy="${esc(n)}">${esc(n)}</button>`).join(''):'<span class="chip src">ingen känd kanal</span>'}${c.src?`<span class="chip src">${esc(c.src)}</span>`:''}</div></div>`}).join('');
  return `<div class="m"><div class="time">${esc(e.t.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'}))}${live}</div><div><div class="teams">${tn(e.home)} – ${tn(e.away)}</div><div class="lg">${esc(LG[e.lg]?.n||e.lg)}</div></div><div class="chs">${rows}</div></div>`;
 }
