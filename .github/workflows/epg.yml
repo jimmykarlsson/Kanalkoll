@@ -35,7 +35,7 @@ jobs:
           IPTV2_PASS: ${{ secrets.IPTV2_PASS }}
           IPTV_NAME: ${{ vars.IPTV_NAME }}
           IPTV2_NAME: ${{ vars.IPTV2_NAME }}
-          COUNTRIES: ${{ vars.COUNTRIES || 'SE,UK,US' }}
+          COUNTRIES: ${{ vars.COUNTRIES || 'SE,UK,US,DK,NO' }}
         run: python scripts/build_epg.py "" epg.json
       - name: Spara filerna
         run: |
