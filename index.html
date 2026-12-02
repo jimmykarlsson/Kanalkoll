@@ -64,7 +64,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v11</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v12</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -128,7 +128,7 @@ function readTvm(doc){const out=[];gatherCh();const CH=TVCH,ANY=TVANY;
   if(!te||!he||!ae)continue;const tt=te.textContent||'',tm=tt.match(/(\d{1,2})[:.](\d{2})/);if(!tm)continue;
   let hh=+tm[1];const aft=tt.slice(tm.index+tm[0].length);if(/^\s*p\.?\s?m/i.test(aft)&&hh<12)hh+=12;if(/^\s*a\.?\s?m/i.test(aft)&&hh===12)hh=0;
   const ids=[...new Set([...ev.querySelectorAll('[class*="icons-channels-rt-"]')].map(x=>(String(x.className).match(/icons-channels-rt-(\d+)/)||[])[1]).filter(Boolean))];
-  const names=ids.map(id=>CH[id]||ANY[id]).filter(Boolean);if(!names.length)continue;
+  const names=ids.map(id=>CH[id]||ANY[id]).filter(n=>n&&!/bet\b|odds|spel/i.test(n));if(!names.length)continue;
   const time=String(hh).padStart(2,'0')+':'+tm[2],h=fold(he.textContent.trim()),a=fold(ae.textContent.trim()),k=time+'|'+h+'|'+a;
   if(!out.some(x=>x.k===k))out.push({k,time,h,a,names})}
  return out}
@@ -149,7 +149,7 @@ function tvmChannels(ev){const tv=tvmFor(ev);if(!tv)return null;const want=tv.na
  if(!hit.length)hit=CHANS.filter(c=>c.cc==='SE'&&want.some(w=>w.length>=6&&chNorm(c.c)==='tv4'+w));
  const byP=[...new Map(hit.map(c=>[c.p+c.c,{c:c.c,cc:'SE',p:c.p||'IPTV'}])).values()];
  const hs=new Set(hit.map(c=>chNorm(c.c)));const head=tv.names.filter(n=>{const w=chNorm(n);return hs.has(w)||hs.has('tv4'+w)});
- return byP.length?{names:byP.map(x=>x.c),src:'tvmatchen',byP,head:head.length?head:tv.names}:{names:tv.names,src:'tvmatchen'}}
+ return byP.length?{names:byP.map(x=>x.c),src:'tvmatchen',byP,head:head.length?head:tv.names}:{names:[],src:'tvmatchen',head:tv.names,byP:[]}}
 let S=load(),EVENTS=[],SAMPLE=false,LOADED=false;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -252,8 +252,8 @@ function dayLabel(t){const a=new Date();a.setHours(0,0,0,0);const b=new Date(t);
 function matchHTML(e){
  const f=favIds();const tn=x=>`<span class="${f.has(x.id)||nameHit({home:x,away:x,lg:e.lg})?'fav':''}">${esc(x.name)}</span>`;
  const live=e.state==='in'?`<small>${esc(e.detail||'Pågår')}</small>`:'';
- const chs=S.countries.map(cc=>[cc,channels(e,cc)]);const any=chs.some(([,c])=>c.names.length);
- const rows=chs.map(([cc,c])=>{if(any&&!c.names.length)return '';
+ const chs=S.countries.map(cc=>[cc,channels(e,cc)]);const any=chs.some(([,c])=>c.names.length||c.head);
+ const rows=chs.map(([cc,c])=>{if(any&&!c.names.length&&!c.head)return '';
   if(c.head)return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names"><b style="padding:5px 0">${esc(c.head.join(' / '))}</b><span class="chip src">Kanal</span></div></div>`+provRows(cc,c.byP).replace(/<span class="cc"[^>]*>[^<]*<\/span>/g,'<span class="cc" style="visibility:hidden">'+esc(cc)+'</span>');
   if(c.byP)return provRows(cc,c.byP);
   return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${c.names.length?c.names.map(n=>`<button class="chip" data-copy="${esc(n)}">${esc(n)}</button>`).join(''):'<span class="chip src">ingen känd kanal</span>'}${c.src?`<span class="chip src">${esc(c.src)}</span>`:''}</div></div>`}).join('');
@@ -282,7 +282,7 @@ function searchRes(){
  const nm=(S.names||[]).some(n=>fold(n)===fold(q.trim()))?'':`<button class="btn ghost small" data-addname="${esc(q.trim())}">+ Spara "${esc(q.trim())}" som sökbevakning</button>`;
  return `<div class="row" style="margin:10px 0">${add}${nm}</div>`+(hit.length||ex.length?mixedHTML(hit.slice(0,60),ex):'<p class="empty">Inga matcher hittades.</p>');
 }
-let pickLg='eng.1',pickTeams=[],pickQ='';
+let pickLg='__all',pickTeams=[],pickQ='';
 /* Svenska hockeyligor 2026/27: saknas hos ESPN, följs via IPTV-tablån. [visningsnamn, sökord] */
 const HOCKEY={shl:[['Brynäs IF','Brynäs'],['Djurgårdens IF','Djurgården'],['Frölunda HC','Frölunda'],['Färjestad BK','Färjestad'],['HV71','HV71|HV 71'],['IF Björklöven','Björklöven'],
  ['Linköping HC','Linköping'],['Luleå Hockey','Luleå'],['Malmö Redhawks','Malmö'],['Rögle BK','Rögle'],['Skellefteå AIK','Skellefteå'],['Timrå IK','Timrå'],['Växjö Lakers','Växjö'],['Örebro Hockey','Örebro']],
@@ -295,7 +295,7 @@ function vInst(){
  const cs=allC.map(([c,n])=>`<label class="tg"><input type="checkbox" data-country="${esc(c)}" ${S.countries.includes(c)?'checked':''}>${esc(n)}</label>`).join('');
  const favs=S.teams.map((t,i)=>`<div class="li"><span>${esc(t.name)}<small>${esc(LG[t.lg]?.n||'')}</small></span><button class="btn ghost small" data-delteam="${i}">Ta bort</button></div>`).join('')+(S.names||[]).map((n,i)=>HKEY[n]?`<div class="li"><span>${esc(n)}<small>Hockey · via IPTV-tablån</small></span><button class="btn ghost small" data-delname="${i}">Ta bort</button></div>`:'').join('')||'<p class="note">Inga favoritlag än.</p>';
  const lgs=[...LEAGUES,...INFO_ONLY].map(l=>`<label class="tg"><input type="checkbox" data-league="${esc(l.k)}" ${S.leagues.includes(l.k)?'checked':''}>${esc(l.n)}</label>`).join('');
- const opts=[...LEAGUES,LG.shl,LG.hockeyallsvenskan].map(l=>`<option value="${esc(l.k)}" ${l.k===pickLg?'selected':''}>${esc(l.n)}</option>`).join('');
+ const opts=`<option value="__all" ${pickLg==='__all'?'selected':''}>Sök bland alla lag</option>`+[...LEAGUES,LG.shl,LG.hockeyallsvenskan].map(l=>`<option value="${esc(l.k)}" ${l.k===pickLg?'selected':''}>${esc(l.n)}</option>`).join('');
  const ccs=S.countries;
  const rows=[...LEAGUES,...INFO_ONLY].map(l=>`<tr><td><b>${esc(l.n)}</b></td>${ccs.map(c=>`<td><input data-chan="${esc(l.k+'|'+c)}" value="${esc(S.custom[l.k+'|'+c]||'')}" placeholder="${esc((RIGHTS[c]||{})[l.k]||(c==='US'?'från ESPN':'okänd'))}" aria-label="${esc(l.n+' '+c)}"></td>`).join('')}</tr>`).join('');
  return `<h2>Länder</h2><div class="toggles">${cs}</div>
@@ -308,19 +308,25 @@ function vInst(){
  <h2>Tablå-widgets (tvmatchen.nu)</h2><p class="note">Visas under fliken TV-tablå. Skapa en widget på tvmatchen.nu/widget: välj Sport, t.ex. Ishockey eller Fotboll, svenska och 3 dagar, tryck Generera widget-kod och klistra in koden här. Lägg bara in kod som du har skapat själv eller som kommer från någon du litar på.</p>
  <div class="list">${(S.widgets||[]).map((w,i)=>`<div class="li"><span>${esc(w.name)}</span><button class="btn ghost small" data-delwg="${i}">Ta bort</button></div>`).join('')}</div>
  <div class="row" style="margin-top:8px"><input id="wn" placeholder="Namn, t.ex. Ishockey"></div><textarea id="wc" placeholder="Klistra in widget-koden här"></textarea><button class="btn ghost" id="addwg">Spara widget</button>
- <h2>Följ hela ligor</h2><div class="toggles">${lgs}</div>
+ <h2>Följ hela ligor</h2><p class="note">Alla matcher i ligan visas, t.ex. hela NFL.</p><div class="toggles">${lgs}</div>
  <h2>Kanaler per liga</h2><p class="note">Grått = inbyggt förslag för säsongen 2026/27, (?) = osäkert. Skriv i en ruta för att ersätta. Separera flera kanaler med /. För USA används ESPN:s kanal per match när den finns.</p>
  <div class="scroll"><table class="stack"><thead><tr><th>Liga</th>${ccs.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
  <h2>Dela med kompisar</h2><p class="note">Kopiera dina inställningar och skicka dem. Kompisen klistrar in dem här och trycker Importera.</p>
  <div class="row"><button class="btn ghost" id="exp">Kopiera inställningar</button><button class="btn ghost" id="imp">Importera</button></div><textarea id="io" placeholder="Klistra in inställningar här"></textarea>`;
 }
 function pickerHTML(){
+ if(pickLg==='__all'){const t=fold(pickQ.trim());if(t.length<2)return '<p class="note">Skriv minst två bokstäver, t.ex. Arsenal eller Frölunda. Ett lag följs i alla turneringar: liga, cuper och Europaspel.</p>';
+  const f=favIds(),seen=new Set(),rows=[];
+  for(const [lg,arr] of Object.entries(TEAMS||{}))for(const x of arr){if(seen.has(x.id)||!fold(x.name).includes(t))continue;seen.add(x.id);rows.push(`<div class="li"><span>${esc(x.name)}<small>${esc(LG[lg]?.n||'')}</small></span>${f.has(x.id)?'<span class="note">Favorit</span>':`<button class="btn small" data-addteam='${esc(JSON.stringify({...x,lg}))}'>Lägg till</button>`}</div>`)}
+  for(const [lg,arr] of Object.entries(HOCKEY))for(const [n] of arr){if(!fold(n).includes(t))continue;rows.push(`<div class="li"><span>${esc(n)}<small>${esc(LG[lg].n)}</small></span>${(S.names||[]).includes(n)?'<span class="note">Favorit</span>':`<button class="btn small" data-addname="${esc(n)}">Lägg till</button>`}</div>`)}
+  return rows.slice(0,40).join('')||'<p class="note">Inga lag hittades.</p>'}
  if(HOCKEY[pickLg]){const t=fold(pickQ);return HOCKEY[pickLg].filter(([n])=>fold(n).includes(t)).map(([n])=>`<div class="li"><span>${esc(n)}</span>${(S.names||[]).includes(n)?'<span class="note">Favorit</span>':`<button class="btn small" data-addname="${esc(n)}">Lägg till</button>`}</div>`).join('')}
  if(!pickTeams.length)return '<p class="note">Hämtar lag…</p>';
  const f=favIds(),t=pickQ.toLowerCase();
  return pickTeams.filter(x=>x.name.toLowerCase().includes(t)).map(x=>`<div class="li"><span>${esc(x.name)}</span>${f.has(x.id)?'<span class="note">Favorit</span>':`<button class="btn small" data-addteam='${esc(JSON.stringify({...x,lg:pickLg}))}'>Lägg till</button>`}</div>`).join('')||'<p class="note">Inga lag.</p>';
 }
 async function loadTeams(){
+ if(pickLg==='__all'){try{if(!TEAMS){const r=await fetch('teams.json?'+Date.now(),{cache:'no-store'});TEAMS=r.ok?await r.json():{}}}catch(e){TEAMS={}}const p1=$('#picker');if(p1)p1.innerHTML=pickerHTML();return}
  if(HOCKEY[pickLg]){const p0=$('#picker');if(p0)p0.innerHTML=pickerHTML();return}
  pickTeams=[];const p=$('#picker');if(p)p.innerHTML=pickerHTML();
  const l=LG[pickLg];
