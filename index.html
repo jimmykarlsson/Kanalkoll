@@ -64,7 +64,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status" id="status">Hämtar matcher…</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd"></span></div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -127,9 +127,11 @@ function readTvm(doc){const out=[];
  return out}
 function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if(!box){box=document.createElement('div');box.id='wgh';box.setAttribute('aria-hidden','true');box.style.cssText='position:absolute;left:-10000px;top:0;width:420px;height:10px;overflow:hidden';document.body.appendChild(box)}
  W.forEach((w,i)=>{if(box.querySelector(`[data-h="${i}"]`))return;const f=document.createElement('iframe');f.dataset.h=i;f.tabIndex=-1;f.style.cssText='width:420px;height:3000px;border:0';
-  f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+w.code+'</body></html>';box.appendChild(f);let n=0,last=0;
+  if(w.page)f.src=w.page;else f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+w.code+'</body></html>';box.appendChild(f);let n=0,last=0;
   const poll=()=>{let rows=[];try{rows=readTvm(f.contentDocument)}catch(e){}if(rows.length&&rows.length!==last){last=rows.length;const k=new Set(TVM.map(x=>x.k));TVM=TVM.concat(rows.filter(x=>!k.has(x.k)));epgCache.clear();if(['','#matcher','#sok'].includes(location.hash)&&LOADED)route()}
+   TVD[i]={name:w.name,n:rows.length,els:(()=>{try{return f.contentDocument.querySelectorAll('[class*="RoninSportWidget"]').length}catch(e){return -1}})()};showDiag();
    if(++n<30)setTimeout(poll,1500)};f.onload=()=>setTimeout(poll,1500)})}
+let TVD={};function showDiag(){const d=Object.values(TVD);const el=$('#tvd');const t='tvmatchen: '+d.map(x=>`${x.name} ${x.n} matcher`+(x.n?'':` (${x.els<0?'ej läsbar':x.els+' element'})`)).join(', ');if(el)el.textContent=t}
 function tvmFor(ev){if(!TVM.length)return null;const hm=ev.t.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});const hk=keys(ev.home.name),ak=keys(ev.away.name);
  return TVM.find(x=>x.time===hm&&((hasK(x.h,hk)&&hasK(x.a,ak))||(hasK(x.h,ak)&&hasK(x.a,hk))))||null}
 function tvmChannels(ev){const tv=tvmFor(ev);if(!tv)return null;const want=tv.names.map(chNorm).filter(n=>n.length>=4);
@@ -335,7 +337,7 @@ function route(){
 }
 function mountWidgets(){const W=allWidgets();document.querySelectorAll('[data-wg]').forEach(box=>{const w=W[+box.dataset.wg];if(!w||box.firstChild)return;
   const f=document.createElement('iframe');f.title=w.name;f.style.cssText='width:100%;height:640px;border:0;display:block';
-  f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>body{margin:0}</style></head><body>'+w.code+'</body></html>';
+  if(w.page)f.src=w.page;else f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>body{margin:0}</style></head><body>'+w.code+'</body></html>';
   box.appendChild(f);let n=0;const fit=()=>{try{const h=f.contentDocument.documentElement.scrollHeight;if(h>100)f.style.height=h+'px'}catch(e){}if(++n<40&&f.isConnected)setTimeout(fit,750)};f.onload=fit})}
 function go(v){if(location.hash==='#'+v)route();else location.hash=v}
 document.addEventListener('click',async ev=>{
