@@ -64,7 +64,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v12</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v13</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -98,6 +98,8 @@ const RIGHTS={
   'uefa.europa':'Paramount+','uefa.europa.conf':'Paramount+','eng.fa':'ESPN+','eng.league_cup':'Paramount+','esp.copa_del_rey':'ESPN+','nhl':'ESPN / TNT','nfl':'CBS / FOX / NBC / ESPN'}
 };
 const BASE_COUNTRIES=[['SE','Sverige'],['UK','Storbritannien'],['US','USA']];
+const CNAME={SE:'Sverige',UK:'Storbritannien',US:'USA',DK:'Danmark',NO:'Norge',FI:'Finland',DE:'Tyskland',NL:'Nederländerna',FR:'Frankrike',ES:'Spanien',IT:'Italien',PT:'Portugal',PL:'Polen',TR:'Turkiet',AR:'Arabiska',IE:'Irland',CA:'Kanada',CAN:'Kanada',AU:'Australien',BE:'Belgien'};
+let EPG_CC=[];
 const ALIAS={sverige:'sweden',england:'england',spanien:'spain',tyskland:'germany',frankrike:'france',italien:'italy',norge:'norway',danmark:'denmark',finland:'finland',holland:'netherlands',nederländerna:'netherlands',portugal:'portugal',skottland:'scotland',schweiz:'switzerland',österrike:'austria',belgien:'belgium',polen:'poland',kroatien:'croatia'};
 const KEY='kanalkoll.v1';
 const DEF={countries:['SE','UK','US'],extra:[],teams:[],leagues:[],custom:{},widgets:[],names:[]};
@@ -156,7 +158,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function load(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return {...DEF}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1400)}
-const countryName=c=>(BASE_COUNTRIES.find(x=>x[0]===c)||S.extra.find(x=>x[0]===c)||[c,c])[1];
+const countryName=c=>CNAME[c]||c;
 const ymd=d=>d.toISOString().slice(0,10).replace(/-/g,'');
 const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const norm=t=>{t=fold(t).trim();return ALIAS[t]||t};
@@ -183,7 +185,7 @@ function epgFor(ev){if(epgCache.has(ev.id))return epgCache.get(ev.id);
  epgCache.set(ev.id,r);return r}
 async function loadEpg(){try{const r=await fetch('epg.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
  EPG=(d.items||[]).map(p=>{const dd=String(p.d||'').replace(/<[^>]*>?/g,' ');return {...p,d:dd,xt:fold(p.t),x:fold(p.t+' '+dd)}});EPG_AT=d.updated||0;epgCache.clear();exCache.clear();CLAIM=null;
- for(const c of d.countries||[])if(![...BASE_COUNTRIES,...S.extra].some(x=>x[0]===c))S.extra.push([c,c]);}catch(e){}}
+ EPG_CC=d.countries||[];}catch(e){}}
 function provRows(cc,ps){const by=new Map();for(const p of ps){const k=(p.p||'IPTV')+(p.guess?' · trolig':'');if(!by.has(k))by.set(k,new Set());by.get(k).add(p.c)}
  return [...by].map(([pv,set])=>`<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${[...set].map(x=>`<button class="chip" data-copy="${esc(x)}">${esc(x)}</button>`).join('')}<span class="chip src">${esc(pv)}</span></div></div>`).join('')}
 function groupProgs(ps){const m=new Map();for(const p of ps){const k=Math.round(p.s/900)+'|'+fold(p.t).replace(/[^a-z0-9]/g,'').slice(0,40);if(!m.has(k))m.set(k,{t:new Date(p.s*1000),title:p.t,d:p.d,ps:[]});m.get(k).ps.push(p)}return [...m.values()].sort((a,b)=>a.t-b.t)}
@@ -291,7 +293,8 @@ const HOCKEY={shl:[['Brynäs IF','Brynäs'],['Djurgårdens IF','Djurgården'],['
 const HKEY=Object.fromEntries(Object.values(HOCKEY).flat());
 const termsOf=n=>(HKEY[n]||n).split('|');
 function vInst(){
- const allC=[...BASE_COUNTRIES,...S.extra];
+ const avail=[...new Set([...BASE_COUNTRIES.map(x=>x[0]),...EPG_CC])];if(S.extra&&S.extra.length){S.extra=[];S.countries=S.countries.filter(c=>avail.includes(c));save()}
+ const allC=avail.map(c=>[c,countryName(c)]);
  const cs=allC.map(([c,n])=>`<label class="tg"><input type="checkbox" data-country="${esc(c)}" ${S.countries.includes(c)?'checked':''}>${esc(n)}</label>`).join('');
  const favs=S.teams.map((t,i)=>`<div class="li"><span>${esc(t.name)}<small>${esc(LG[t.lg]?.n||'')}</small></span><button class="btn ghost small" data-delteam="${i}">Ta bort</button></div>`).join('')+(S.names||[]).map((n,i)=>HKEY[n]?`<div class="li"><span>${esc(n)}<small>Hockey · via IPTV-tablån</small></span><button class="btn ghost small" data-delname="${i}">Ta bort</button></div>`:'').join('')||'<p class="note">Inga favoritlag än.</p>';
  const lgs=[...LEAGUES,...INFO_ONLY].map(l=>`<label class="tg"><input type="checkbox" data-league="${esc(l.k)}" ${S.leagues.includes(l.k)?'checked':''}>${esc(l.n)}</label>`).join('');
@@ -299,7 +302,7 @@ function vInst(){
  const ccs=S.countries;
  const rows=[...LEAGUES,...INFO_ONLY].map(l=>`<tr><td><b>${esc(l.n)}</b></td>${ccs.map(c=>`<td><input data-chan="${esc(l.k+'|'+c)}" value="${esc(S.custom[l.k+'|'+c]||'')}" placeholder="${esc((RIGHTS[c]||{})[l.k]||(c==='US'?'från ESPN':'okänd'))}" aria-label="${esc(l.n+' '+c)}"></td>`).join('')}</tr>`).join('');
  return `<h2>Länder</h2><div class="toggles">${cs}</div>
- <div class="row" style="margin-top:8px"><input id="nc" maxlength="3" placeholder="Kod, t.ex. NO" style="flex:0 1 110px"><input id="nn" placeholder="Namn, t.ex. Norge"><button class="btn ghost" id="addc">Lägg till land</button></div>
+ <p class="note">Länderna kommer från landskoden i dina IPTV-kanalers namn, t.ex. "DK: TV2 Sport". Vilka länder som hämtas styrs av variabeln COUNTRIES i GitHub, just nu SE, UK, US, DK och NO.</p>
  <h2>Favoritlag</h2><div class="list">${favs}</div>
  <div class="row" style="margin-top:10px"><select id="plg">${opts}</select><input id="pq" placeholder="Filtrera lag" value="${esc(pickQ)}"></div><div class="picker" id="picker">${pickerHTML()}</div>
  <h2>Sökbevakningar</h2><p class="note">Ord som letas upp i din IPTV-tablå, t.ex. Frölunda, Modo eller SHL. Bra för lag som saknas ovan.</p>
@@ -364,7 +367,7 @@ document.addEventListener('click',async ev=>{
  if(b.dataset.addteam){const t=JSON.parse(b.dataset.addteam);if(!S.teams.some(x=>x.id===t.id)){S.teams.push(t);save();toast(t.name+' tillagt')}
   if($('#res'))$('#res').innerHTML=searchRes();if($('#picker')){$('#picker').innerHTML=pickerHTML();const l=document.querySelector('.list');if(l)route()}return}
  if(b.dataset.delteam){S.teams.splice(+b.dataset.delteam,1);save();return route()}
- if(b.id==='addc'){const c=$('#nc').value.trim().toUpperCase(),n=$('#nn').value.trim()||c;if(!c)return;if(![...BASE_COUNTRIES,...S.extra].some(x=>x[0]===c))S.extra.push([c,n]);if(!S.countries.includes(c))S.countries.push(c);save();return route()}
+
  if(b.dataset.addname!==undefined||b.id==='addname'){const n=(b.dataset.addname??$('#nname').value).trim();if(!n)return;S.names=[...new Set([...(S.names||[]),n])];save();toast(n+' bevakas');return route()}
  if(b.dataset.delname){S.names.splice(+b.dataset.delname,1);save();return route()}
  if(b.id==='diag'){const f=document.querySelector('#wgh iframe[data-h="1"]')||document.querySelector('#wgh iframe');try{$('#diagout').textContent=dumpTvm(f.contentDocument)}catch(e){$('#diagout').textContent='Fel: '+e}return}
