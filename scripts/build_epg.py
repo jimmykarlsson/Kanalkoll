@@ -24,6 +24,7 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else "epg.json"
 
 MATCH = re.compile(r"\S\s+(v|vs\.?|-|–|—|mot)\s+\S", re.I)
 SPORTWORD = re.compile(r"fotboll|football|soccer|hockey|nhl|nfl|shl|allsvenskan|superettan|league|liga|cup|pokal|copa|serie a|bundesliga|ligue|premier|uefa|champions|europa|conference|fa cup|carabao|landskamp|kval", re.I)
+SPORTCHAN = re.compile(r"sport|fotboll|hockey|football|viaplay|tnt|espn|dazn|bein|eurosport|premier|max sport|tv4 (fotboll|hockey|live)|disney|peacock|paramount|fox|nbc|cbs|usa net|nfl|nhl|ppv|event", re.I)
 PREFIX = re.compile(r"^\s*\|?([A-Z]{2,3})\s*[:|]\s*")
 
 
@@ -102,7 +103,8 @@ def collect(src, pname, now):
                         t = (el.findtext("title") or "").strip()
                         d = (el.findtext("desc") or "").strip()
                         cat = " ".join(x.text or "" for x in el.findall("category"))
-                        if MATCH.search(t) or (SPORTWORD.search(t + " " + cat) and MATCH.search(d[:200])):
+                        sporty = SPORTWORD.search(" ".join((t, cat, d[:200])))
+                        if SPORTCHAN.search(ch[1]) or (sporty and (MATCH.search(t) or MATCH.search(d[:200]))):
                             key = (ch[1], s, t)
                             if key not in seen:
                                 seen.add(key)

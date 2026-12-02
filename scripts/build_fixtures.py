@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Hämtar kommande matcher och lag från ESPN:s öppna API och sparar fixtures.json och teams.json."""
+import json, sys, time, urllib.request
+from datetime import datetime, timedelta, timezone
+
+API = "https://site.api.espn.com/apis/site/v2/sports/"
+LEAGUES = [("eng.1","soccer"),("esp.1","soccer"),("ita.1","soccer"),("ger.1","soccer"),("fra.1","soccer"),
+  ("uefa.champions","soccer"),("uefa.europa","soccer"),("uefa.europa.conf","soccer"),("eng.fa","soccer"),
+  ("eng.league_cup","soccer"),("esp.copa_del_rey","soccer"),("ger.dfb_pokal","soccer"),("swe.1","soccer"),
+  ("swe.2","soccer"),("uefa.nations","soccer"),("uefa.euroq","soccer"),("fifa.friendly","soccer"),
+  ("nhl","hockey"),("nfl","football")]
+DAYS = 15
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Kanalkoll)"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+def parse(lg, data):
+    out = []
+    for e in data.get("events", []):
+        c = (e.get("competitions") or [{}])[0]
+        cs = c.get("competitors") or []
+        h = next((x for x in cs if x.get("homeAway") == "home"), cs[0] if cs else {})
+        a = next((x for x in cs if x.get("homeAway") == "away"), cs[1] if len(cs) > 1 else {})
+        us = []
+        for g in c.get("geoBroadcasts") or []:
+            if (g.get("region") or "us") == "us":
+                n = (g.get("media") or {}).get("shortName")
+                if n and n not in us:
+                    us.append(n)
+        for b in c.get("broadcasts") or []:
+            for n in b.get("names") or []:
+                if n not in us:
+                    us.append(n)
+        st = ((e.get("status") or {}).get("type") or {})
+        out.append({"id": e.get("id"), "lg": lg, "t": e.get("date"),
+                    "home": {"id": (h.get("team") or {}).get("id"), "name": (h.get("team") or {}).get("displayName", "?")},
+                    "away": {"id": (a.get("team") or {}).get("id"), "name": (a.get("team") or {}).get("displayName", "?")},
+                    "us": us, "state": st.get("state", "pre"), "detail": st.get("shortDetail", "")})
+    return out
+
+
+def main():
+    now = datetime.now(timezone.utc)
+    d1, d2 = now.strftime("%Y%m%d"), (now + timedelta(days=DAYS)).strftime("%Y%m%d")
+    events, teams, ok = [], {}, 0
+    for lg, sport in LEAGUES:
+        try:
+            events += parse(lg, get(f"{API}{sport}/{lg}/scoreboard?dates={d1}-{d2}&limit=500"))
+            ok += 1
+        except Exception as e:
+            print(f"{lg}: matcher misslyckades ({type(e).__name__})")
+        try:
+            d = get(f"{API}{sport}/{lg}/teams?limit=500")
+            ts = [(x.get("team") or x) for x in (((d.get("sports") or [{}])[0].get("leagues") or [{}])[0].get("teams") or [])]
+            teams[lg] = sorted(({"id": t.get("id"), "name": t.get("displayName")} for t in ts if t.get("id")), key=lambda t: t["name"] or "")
+        except Exception as e:
+            print(f"{lg}: lag misslyckades ({type(e).__name__})")
+        time.sleep(0.3)
+    if not ok:
+        sys.exit("Inga matcher kunde hämtas.")
+    with open("fixtures.json", "w", encoding="utf-8") as f:
+        json.dump({"updated": int(time.time()), "leagues": ok, "events": events}, f, ensure_ascii=False, separators=(",", ":"))
+    with open("teams.json", "w", encoding="utf-8") as f:
+        json.dump(teams, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Ligor: {ok}/{len(LEAGUES)}  Matcher: {len(events)}  Lag: {sum(map(len, teams.values()))}")
+
+
+if __name__ == "__main__":
+    main()
