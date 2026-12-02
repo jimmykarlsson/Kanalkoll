@@ -64,7 +64,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v9</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v10</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -115,20 +115,19 @@ const allWidgets=()=>[...SHARED,...(S.widgets||[])];
 let TVM=[],CHANS=[];
 fetch('channels.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(d=>{CHANS=Array.isArray(d)?d:[]}).catch(()=>{});
 const chNorm=n=>fold(n).replace(/^\s*\|?[a-z]{2,3}\s*[:|]\s*/,'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').replace(/\b(uhd|fhd|hd|sd|4k|vip|hevc|h265|h264|1080p?|720p?|50fps|backup|raw)\b/g,' ').replace(/[^a-z0-9]/g,'');
-function readTvm(doc){const out=[];const TM=/(\d{1,2})[:.](\d{2})\s*([ap])?\.?\s?m?\b/i;
- for(const lg of doc.querySelectorAll('[title]')){const name=(lg.getAttribute('title')||'').trim();if(!name||name.length>40||/bet|odds/i.test(name))continue;
-  let el=lg,txt='';for(let i=0;i<10&&el.parentElement;i++){el=el.parentElement;txt=el.textContent||'';if(TM.test(txt)&&(el.querySelectorAll('[class*="articipant"]').length>=2||/\S\s+[-–]\s+\S/.test(txt)))break}
-  const tm=txt.match(TM);if(!tm)continue;
-  let teams=[...el.querySelectorAll('[class*="articipant"]')].filter(x=>!x.querySelector('[class*="articipant"]')).map(x=>(x.textContent||'').trim()).filter(Boolean);
-  if(teams.length<2){const mm=(el.innerText||txt).split('\n').map(l=>l.trim()).find(l=>/\S\s+[-–]\s+\S/.test(l));const m2=mm&&mm.match(/^(.+?)\s+[-–]\s+(.+)$/);if(m2)teams=[m2[1],m2[2]]}
-  if(teams.length<2)continue;
-  let hh=+tm[1];const aft=txt.slice(tm.index+tm[1].length+3,tm.index+tm[1].length+10);if(/^\s*p\.?\s?m/i.test(aft)&&hh<12)hh+=12;if(/^\s*a\.?\s?m/i.test(aft)&&hh===12)hh=0;
-  const time=String(hh).padStart(2,'0')+':'+tm[2],h=fold(teams[0]),a=fold(teams[1]),k=time+'|'+h+'|'+a;
-  let row=out.find(x=>x.k===k);if(!row){row={k,time,h,a,names:[]};out.push(row)}if(!row.names.includes(name))row.names.push(name)}
+function readTvm(doc){const out=[];const W=doc.defaultView||{},CH=(W.__tvm&&W.__tvm.chan)||{},ANY=(W.__tvm&&W.__tvm.any)||{};
+ for(const ev of doc.querySelectorAll('.RoninSportWidget-event')){
+  const te=ev.querySelector('[class*="info--time"]'),he=ev.querySelector('[class*="participant--home"]'),ae=ev.querySelector('[class*="participant--away"]');
+  if(!te||!he||!ae)continue;const tt=te.textContent||'',tm=tt.match(/(\d{1,2})[:.](\d{2})/);if(!tm)continue;
+  let hh=+tm[1];const aft=tt.slice(tm.index+tm[0].length);if(/^\s*p\.?\s?m/i.test(aft)&&hh<12)hh+=12;if(/^\s*a\.?\s?m/i.test(aft)&&hh===12)hh=0;
+  const ids=[...new Set([...ev.querySelectorAll('[class*="icons-channels-rt-"]')].map(x=>(String(x.className).match(/icons-channels-rt-(\d+)/)||[])[1]).filter(Boolean))];
+  const names=ids.map(id=>CH[id]||ANY[id]).filter(Boolean);if(!names.length)continue;
+  const time=String(hh).padStart(2,'0')+':'+tm[2],h=fold(he.textContent.trim()),a=fold(ae.textContent.trim()),k=time+'|'+h+'|'+a;
+  if(!out.some(x=>x.k===k))out.push({k,time,h,a,names})}
  return out}
 function dumpTvm(doc){const cls=new Set();doc.querySelectorAll('[class]').forEach(e=>String(e.className).split(/\s+/).forEach(c=>{if(/event|time|partic|channel|team|match/i.test(c))cls.add(c)}));
  const t=doc.querySelector('[title]');let el=t;for(let i=0;i<5&&el&&el.parentElement;i++)el=el.parentElement;
- return 'Klasser: '+[...cls].slice(0,40).join(' ')+'\n\nExempel: '+(el?el.outerHTML.replace(/\s+/g,' ').slice(0,1500):'inga [title]')}
+ const T=(doc.defaultView||{}).__tvm||{};return 'Kanaler: '+Object.keys(T.chan||{}).length+' ('+Object.entries(T.chan||{}).slice(0,12).map(e=>e.join('=')).join(', ')+') övriga: '+Object.keys(T.any||{}).length+' ('+Object.entries(T.any||{}).slice(0,8).map(e=>e.join('=')).join(', ')+')\n\nKlasser: '+[...cls].slice(0,40).join(' ')+'\n\nExempel: '+(el?el.outerHTML.replace(/\s+/g,' ').slice(0,1500):'inga [title]')}
 function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if(!box){box=document.createElement('div');box.id='wgh';box.setAttribute('aria-hidden','true');box.style.cssText='position:fixed;left:0;top:0;width:420px;height:100vh;overflow:hidden;opacity:0;pointer-events:none;z-index:-1';document.body.appendChild(box)}
  W.forEach((w,i)=>{if(box.querySelector(`[data-h="${i}"]`))return;const f=document.createElement('iframe');f.dataset.h=i;f.tabIndex=-1;f.style.cssText='width:420px;height:4000px;border:0';
   if(w.page)f.src=w.page;else f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+w.code+'</body></html>';box.appendChild(f);let n=0,last=0;

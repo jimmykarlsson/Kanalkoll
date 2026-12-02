@@ -1,0 +1,10 @@
+<script>
+/* Kanalkoll: fångar widgetens kanallista (id -> namn) så att appen kan läsa vilka kanaler som visas */
+window.__tvm={chan:{},any:{}};(function(){
+function scan(o,d){if(!o||typeof o!=='object'||d>8)return;if(Array.isArray(o)){for(const x of o)scan(x,d+1);return}
+ if(o.id!=null&&typeof o.name==='string'){if('sprite_class'in o||'shortname'in o||'logo'in o)window.__tvm.chan[o.id]=o.name;else window.__tvm.any[o.id]=o.name}
+ for(const k in o){const v=o[k];if(v&&typeof v==='object')scan(v,d+1)}}
+const of=window.fetch;if(of)window.fetch=function(){return of.apply(this,arguments).then(function(r){try{r.clone().json().then(function(j){scan(j,0)}).catch(function(){})}catch(e){}return r})};
+const os=XMLHttpRequest.prototype.send;XMLHttpRequest.prototype.send=function(){this.addEventListener('load',function(){try{scan(JSON.parse(this.responseText),0)}catch(e){}});return os.apply(this,arguments)};
+})();
+</script>

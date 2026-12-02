@@ -1,5 +1,16 @@
 <!DOCTYPE html>
-<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ishockey</title><style>body{margin:0}</style></head><body>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ishockey</title><style>body{margin:0}</style>
+<script>
+/* Kanalkoll: fångar widgetens kanallista (id -> namn) så att appen kan läsa vilka kanaler som visas */
+window.__tvm={chan:{},any:{}};(function(){
+function scan(o,d){if(!o||typeof o!=='object'||d>8)return;if(Array.isArray(o)){for(const x of o)scan(x,d+1);return}
+ if(o.id!=null&&typeof o.name==='string'){if('sprite_class'in o||'shortname'in o||'logo'in o)window.__tvm.chan[o.id]=o.name;else window.__tvm.any[o.id]=o.name}
+ for(const k in o){const v=o[k];if(v&&typeof v==='object')scan(v,d+1)}}
+const of=window.fetch;if(of)window.fetch=function(){return of.apply(this,arguments).then(function(r){try{r.clone().json().then(function(j){scan(j,0)}).catch(function(){})}catch(e){}return r})};
+const os=XMLHttpRequest.prototype.send;XMLHttpRequest.prototype.send=function(){this.addEventListener('load',function(){try{scan(JSON.parse(this.responseText),0)}catch(e){}});return os.apply(this,arguments)};
+})();
+</script>
+</head><body>
 <link href="https://widgetreact.roninmedia.io/styles/RoninSportWidget.css" rel="stylesheet" />
 <script defer="defer" src="https://widgetreact.roninmedia.io/js/RoninSportWidget.js"></script>
 <div data-token="U2FsdGVkX1/xs6t/4fPWYTkOaA2PhDi50dzM0MEnHADT6Isg3DDIJLsdfAi0EjRLuLIsiURKQiBREr81PO8ACpKRu1tTlvdm327ord2CmWVxzSjxMDrDoO29TWgiKKvHfhapGnSMZywJBWIhc/wRzYadp+7LBsJJked5xckafBPVALjFfqVNAHM9Z6X9KuT3zZN3oucgTz3IDGkdZ+NC/7A7flCClYSHGWO5LD3MA2nrN6If4g+2vBmiptcbo6QJG5BGy9US/IJRO14drYNixkWXRv7eGITO125CADcbkCDoAlffmc3fqBx3OOHhCIZy7uDoAGP7wVpIEI9vdb/ZWJuPJmFYsBGpIHRO2eCk9Rld9ekmWiD9MAcE/v+7KYM4kIQbl30oDbyX2vlUkhNIYtNEw2uUJrpJGJfFR+Xm+/Z3tpAVZbxoata66l8RRYJna9RtgoCNYEOHdaeGChLcN0Xr1cfscHSehT8Y/BlDS43kLZRxqTuE43Thlj8MInZ5SSdpXuPDhsBj+OQkb6ALYY1U7n3FhtkB6xYS45m4X99jhrcJ6Vsiv/XoUiO5pUjxivLRp173md71ZIWSbMJoMA==" data-theme="dark" data-title="Ishockey" data-titleBackgroundColor="#001226" data-titleColor="#fff" data-api-token="QrL7raMFaf" id="RoninSportWidget"></div>
