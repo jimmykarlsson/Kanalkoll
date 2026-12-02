@@ -59,14 +59,14 @@ def open_xml(path):
 
 def main():
     now = time.time()
-    out, names = [], []
+    out, names, chans = [], [], []
     if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
-        out += collect(sys.argv[1], "IPTV 1", now)
+        o, c = collect(sys.argv[1], "IPTV 1", now); out += o; chans += c
         names.append("IPTV 1")
     for i, src in enumerate(SOURCES, 1):
         tmp = os.path.join(tempfile.gettempdir(), f"xmltv{i}.xml")
         try:
-            out += collect(download(src, tmp), src["name"], now)
+            o, c = collect(download(src, tmp), src["name"], now); out += o; chans += c
             names.append(src["name"])
         except Exception as e:
             print(f"{src['name']}: kunde inte hämtas ({type(e).__name__})")
@@ -75,6 +75,8 @@ def main():
     out.sort(key=lambda x: (x["s"], x["p"], x["c"]))
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump({"updated": int(now), "countries": sorted(COUNTRIES), "providers": names, "items": out}, f, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(os.path.dirname(OUT) or ".", "channels.json"), "w", encoding="utf-8") as f:
+        json.dump(chans, f, ensure_ascii=False, separators=(",", ":"))
     print(f"Källor: {', '.join(names)}  Sportsändningar: {len(out)}  -> {OUT}")
 
 
@@ -111,7 +113,7 @@ def collect(src, pname, now):
                                 out.append({"c": ch[1], "cc": ch[0], "p": pname, "s": s, "e": e, "t": t[:140], "d": d[:160]})
                 el.clear()
     print(f"{pname}: {len(keep_ch)} kanaler, {len(out)} sportsändningar")
-    return out
+    return out, [{"c": n, "cc": cc, "p": pname} for cc, n in keep_ch.values()]
 
 
 if __name__ == "__main__":
