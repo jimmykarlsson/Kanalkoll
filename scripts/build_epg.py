@@ -101,7 +101,7 @@ def collect(src, pname, now):
                         s = e = 0
                     if lo <= s <= hi:
                         t = (el.findtext("title") or "").strip()
-                        d = (el.findtext("desc") or "").strip()
+                        d = re.sub(r"<[^>]*>?", " ", el.findtext("desc") or "").strip()
                         cat = " ".join(x.text or "" for x in el.findall("category"))
                         sporty = SPORTWORD.search(" ".join((t, cat, d[:200])))
                         if SPORTCHAN.search(ch[1]) or (sporty and (MATCH.search(t) or MATCH.search(d[:200]))):
