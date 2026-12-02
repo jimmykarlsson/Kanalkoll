@@ -67,7 +67,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v15</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v16</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -262,7 +262,8 @@ function isMine(e){const f=favIds();return f.has(e.home.id)||f.has(e.away.id)||S
 function dayLabel(t){const a=new Date();a.setHours(0,0,0,0);const b=new Date(t);b.setHours(0,0,0,0);const n=Math.round((b-a)/864e5);
  return n===0?'Idag':n===1?'Imorgon':t.toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase())}
 const pretty=n=>String(n).replace(/^\s*\|?[A-Z]{2,3}\s*[:|]\s*/,'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').replace(/\b(UHD|FHD|HD|SD|4K|VIP|HEVC|H265|RAW|50fps|1080p?)\b/gi,' ').replace(/\*[^*]*\*/g,' ').replace(/[\u02b0-\u02ff\u1d00-\u1dbf\u2c7c\u2c7d\u2070-\u209f\ua700-\ua71f]+/g,' ').replace(/\s+/g,' ').trim();
-function simpleRow(cc,c){let list=c.head?c.head:c.names.map(pretty);const seen=new Set();list=list.filter(n=>{const k=chNorm(n);if(!k||seen.has(k))return false;seen.add(k);return true});
+const viasat=n=>String(n).replace(/^V\s+(?=Sport|Fotboll|Ultra|Hockey|Film|Series)/i,'Viasat ').replace(/^V SPORT/i,'Viasat Sport');
+function simpleRow(cc,c){let list=(c.head?c.head:c.names.map(pretty)).flatMap(n=>String(n).split(/\s*[\/·]\s*/)).map(viasat);const seen=new Set();list=list.filter(n=>{const k=chNorm(n);if(!k||seen.has(k))return false;seen.add(k);return true});
  if(!list.length)return '';const NUM=(PRESET&&PRESET.numbers)||{};const guess=(c.byP||[]).length&&c.byP.every(p=>p.guess);
  return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${list.map(n=>{const no=NUM[chNorm(n)];return `<span class="chip">${esc(n)}${no?` <b>· kanal ${esc(no)}</b>`:''}</span>`}).join('')}${guess?'<span class="chip src">trolig</span>':''}</div></div>`}
 function tvmEvents(){const w=((PRESET&&PRESET.tvmWatch)||[]).map(fold);if(!w.length)return [];
