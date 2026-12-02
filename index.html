@@ -37,7 +37,7 @@ h2{font-size:22px;margin:26px 0 8px;line-height:1.1}
 .chip:hover{outline:1px solid var(--mute)}.chip.src{font-size:11px;background:none;color:var(--mute);padding:6px 2px;cursor:default}
 .empty{padding:28px 0;color:var(--mute)}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
-.tab{flex:1;max-width:240px;min-height:58px;border:0;background:none;color:var(--mute);font-size:17px;font-weight:600;cursor:pointer;border-top:3px solid transparent}
+.tab{flex:1;max-width:200px;min-height:58px;border:0;background:none;color:var(--mute);font-size:16px;font-weight:600;cursor:pointer;border-top:3px solid transparent}
 .tab.on{color:var(--ink);border-top-color:var(--red)}
 input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:44px;width:100%}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
@@ -68,7 +68,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 <div id="banner"></div>
 <main id="view"></main>
 </div>
-<nav><button class="tab" data-v="matcher">Mina matcher</button><button class="tab" data-v="sok">Sök</button><button class="tab" data-v="installningar">Inställningar</button></nav>
+<nav><button class="tab" data-v="matcher">Mina matcher</button><button class="tab" data-v="sok">Sök</button><button class="tab" data-v="tabla">TV-tablå</button><button class="tab" data-v="installningar">Inställningar</button></nav>
 <div class="toast" id="toast"></div>
 <script>
 {
@@ -223,8 +223,7 @@ function vMatcher(){
  const evs=EVENTS.filter(isMine);
  const extra=extraProgs([...(S.names||[]),...S.leagues.filter(k=>INFO_TERMS[k]).map(k=>INFO_TERMS[k])],evs);
  const info=EPG.length?'':INFO_ONLY.filter(l=>S.leagues.includes(l.k)).map(l=>`<div class="banner"><b>${esc(l.n)}:</b> spelschema saknas i gratiskällan. Kanal i Sverige: ${esc(S.custom[l.k+'|SE']||RIGHTS.SE[l.k]||'okänd')}.</div>`).join('');
- const wg=(S.widgets||[]).length?`<h2>Exakta kanaler i Sverige</h2><p class="note">Från tvmatchen.nu</p>${S.widgets.map((w,i)=>`<div class="wg" data-wg="${i}"></div>`).join('')}`:'';
- return info+wg+(evs.length||extra.length?`<h2>Alla matcher</h2>`+mixedHTML(evs,extra):'<p class="empty">Inga matcher för dina favoriter de närmaste 14 dagarna.</p>');
+ return info+(evs.length||extra.length?`<h2>Alla matcher</h2>`+mixedHTML(evs,extra):'<p class="empty">Inga matcher för dina favoriter de närmaste 14 dagarna.</p>');
 }
 let q='';
 function vSok(){
@@ -263,9 +262,9 @@ function vInst(){
  <h2>Sökbevakningar</h2><p class="note">Ord som letas upp i din IPTV-tablå, t.ex. Frölunda, Modo eller SHL. Bra för lag som saknas ovan.</p>
  <div class="list">${(S.names||[]).map((n,i)=>`<div class="li"><span>${esc(n)}</span><button class="btn ghost small" data-delname="${i}">Ta bort</button></div>`).join('')}</div>
  <div class="row" style="margin-top:8px"><input id="nname" placeholder="T.ex. Frölunda"><button class="btn ghost" id="addname">Lägg till</button></div>
- <h2>Exakta svenska kanaler (tvmatchen.nu)</h2><p class="note">Skapa en widget på tvmatchen.nu/widget: välj Lag, svenska och 3 veckor, tryck Generera widget-kod och klistra in koden här. Lägg bara in kod som du har skapat själv eller som kommer från någon du litar på.</p>
+ <h2>Tablå-widgets (tvmatchen.nu)</h2><p class="note">Visas under fliken TV-tablå. Skapa en widget på tvmatchen.nu/widget: välj Sport, t.ex. Ishockey eller Fotboll, svenska och 3 dagar, tryck Generera widget-kod och klistra in koden här. Lägg bara in kod som du har skapat själv eller som kommer från någon du litar på.</p>
  <div class="list">${(S.widgets||[]).map((w,i)=>`<div class="li"><span>${esc(w.name)}</span><button class="btn ghost small" data-delwg="${i}">Ta bort</button></div>`).join('')}</div>
- <div class="row" style="margin-top:8px"><input id="wn" placeholder="Namn, t.ex. Arsenal"></div><textarea id="wc" placeholder="Klistra in widget-koden här"></textarea><button class="btn ghost" id="addwg">Spara widget</button>
+ <div class="row" style="margin-top:8px"><input id="wn" placeholder="Namn, t.ex. Ishockey"></div><textarea id="wc" placeholder="Klistra in widget-koden här"></textarea><button class="btn ghost" id="addwg">Spara widget</button>
  <h2>Följ hela ligor</h2><div class="toggles">${lgs}</div>
  <h2>Kanaler per liga</h2><p class="note">Grått = inbyggt förslag för säsongen 2026/27, (?) = osäkert. Skriv i en ruta för att ersätta. Separera flera kanaler med /. För USA används ESPN:s kanal per match när den finns.</p>
  <div class="scroll"><table class="stack"><thead><tr><th>Liga</th>${ccs.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
@@ -290,13 +289,17 @@ async function loadTeams(){
  if(!pickTeams.length){const seen=new Map();EVENTS.filter(e=>e.lg===pickLg).forEach(e=>[e.home,e.away].forEach(x=>seen.set(x.id,{id:x.id,name:x.name})));pickTeams=[...seen.values()]}
  const q2=$('#picker');if(q2)q2.innerHTML=pickTeams.length?pickerHTML():'<p class="note">Inga lag hittades för den här ligan just nu.</p>';
 }
-const VIEWS={matcher:vMatcher,sok:vSok,installningar:vInst};
+function vTabla(){
+ if(!(S.widgets||[]).length)return `<h2>Svensk TV-tablå</h2><p>Här visas tvmatchen.nu-tablåer med exakt kanal för varje match, t.ex. vilken TV4 Sport Live-kanal som visar vilken hockeymatch.</p>
+ <p class="note">Gör så här: gå till tvmatchen.nu/widget, välj Sport (t.ex. Ishockey eller Fotboll), svenska, 24h och 3 dagar, fyll i formuläret och tryck Generera widget-kod. Klistra in koden under Inställningar, Tablå-widgets. Gör en per sport.</p><button class="btn" data-go="installningar">Till inställningarna</button>`;
+ return `<h2>Svensk TV-tablå</h2><p class="note">Från tvmatchen.nu</p>`+S.widgets.map((w,i)=>`<h3 style="margin:18px 0 6px">${esc(w.name)}</h3><div class="wg" data-wg="${i}"></div>`).join('')}
+const VIEWS={matcher:vMatcher,sok:vSok,tabla:vTabla,installningar:vInst};
 function route(){
  const v=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'matcher';
  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
  $('#view').innerHTML=VIEWS[v]();
  if(v==='installningar')loadTeams();
- if(v==='matcher')mountWidgets();
+ if(v==='tabla')mountWidgets();
  if(v==='sok'){const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}
 }
 function mountWidgets(){document.querySelectorAll('[data-wg]').forEach(box=>{const w=S.widgets[+box.dataset.wg];if(!w)return;
