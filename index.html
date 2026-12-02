@@ -127,7 +127,7 @@ function readTvm(doc){const out=[];
   if(names.length&&!out.some(x=>x.k===k))out.push({k,time,h:fold(h.trim()),a:fold(a.trim()),names})}
  return out}
 function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if(!box){box=document.createElement('div');box.id='wgh';box.setAttribute('aria-hidden','true');box.style.cssText='position:fixed;left:0;top:0;width:420px;height:100vh;overflow:hidden;opacity:0;pointer-events:none;z-index:-1';document.body.appendChild(box)}
- W.forEach((w,i)=>{if(box.querySelector(`[data-h="${i}"]`))return;const f=document.createElement('iframe');f.dataset.h=i;f.tabIndex=-1;f.style.cssText='width:420px;height:100vh;border:0';
+ W.forEach((w,i)=>{if(box.querySelector(`[data-h="${i}"]`))return;const f=document.createElement('iframe');f.dataset.h=i;f.tabIndex=-1;f.style.cssText='width:420px;height:4000px;border:0';
   if(w.page)f.src=w.page;else f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+w.code+'</body></html>';box.appendChild(f);let n=0,last=0;
   const poll=()=>{let rows=[];try{rows=readTvm(f.contentDocument)}catch(e){}if(rows.length&&rows.length!==last){last=rows.length;const k=new Set(TVM.map(x=>x.k));TVM=TVM.concat(rows.filter(x=>!k.has(x.k)));epgCache.clear();if(['','#matcher','#sok'].includes(location.hash)&&LOADED)route()}
    TVD[i]={name:w.name,n:rows.length,els:(()=>{try{return f.contentDocument.querySelectorAll('[class*="RoninSportWidget"]').length}catch(e){return -1}})()};showDiag();
