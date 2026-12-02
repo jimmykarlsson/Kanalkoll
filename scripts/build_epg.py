@@ -2,9 +2,9 @@
 """Hämtar IPTV-leverantörens XMLTV-tablå och sparar sportsändningar som epg.json.
 
 Miljövariabler (sätts som hemligheter i GitHub):
-  IPTV_HOST  t.ex. http://your-iptv-url:port
-  IPTV_USER  användarnamn
-  IPTV_PASS  lösenord
+  IPTV_HOST, IPTV_USER, IPTV_PASS      första IPTV:n
+  IPTV2_HOST, IPTV2_USER, IPTV2_PASS   andra IPTV:n (valfri)
+  IPTV_NAME, IPTV2_NAME                etiketter i appen (valfri, standard IPTV 1 / IPTV 2)
   COUNTRIES  landsprefix att spara, t.ex. "SE,UK,US" (valfri)
   DAYS       antal dagar framåt (valfri, standard 8)
 """
@@ -12,9 +12,12 @@ import gzip, json, os, re, sys, tempfile, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-HOST = os.environ.get("IPTV_HOST", "").rstrip("/")
-USER = os.environ.get("IPTV_USER", "")
-PASS = os.environ.get("IPTV_PASS", "")
+SOURCES = []
+for i, pre in ((1, "IPTV"), (2, "IPTV2")):
+    h = os.environ.get(pre + "_HOST", "").strip().rstrip("/")
+    if h:
+        SOURCES.append({"host": h, "user": os.environ.get(pre + "_USER", ""), "pass": os.environ.get(pre + "_PASS", ""),
+                        "name": os.environ.get(pre + "_NAME", "").strip() or f"IPTV {i}"})
 COUNTRIES = {c.strip().upper() for c in os.environ.get("COUNTRIES", "SE,UK,US").split(",") if c.strip()}
 DAYS = int(os.environ.get("DAYS", "8"))
 OUT = sys.argv[2] if len(sys.argv) > 2 else "epg.json"
@@ -34,11 +37,9 @@ def parse_time(s):
     return int(dt.replace(tzinfo=timezone.utc).timestamp()) - secs
 
 
-def download(path):
-    if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
-        return sys.argv[1]
-    q = urllib.parse.urlencode({"username": USER, "password": PASS})
-    url = f"{HOST}/xmltv.php?{q}"
+def download(src, path):
+    q = urllib.parse.urlencode({"username": src["user"], "password": src["pass"]})
+    url = f"{src['host']}/xmltv.php?{q}"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Kanalkoll EPG)"})
     with urllib.request.urlopen(req, timeout=300) as r, open(path, "wb") as f:
         while True:
@@ -56,11 +57,29 @@ def open_xml(path):
 
 
 def main():
-    tmp = os.path.join(tempfile.gettempdir(), "xmltv.xml")
-    src = download(tmp)
     now = time.time()
+    out, names = [], []
+    if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
+        out += collect(sys.argv[1], "IPTV 1", now)
+        names.append("IPTV 1")
+    for i, src in enumerate(SOURCES, 1):
+        tmp = os.path.join(tempfile.gettempdir(), f"xmltv{i}.xml")
+        try:
+            out += collect(download(src, tmp), src["name"], now)
+            names.append(src["name"])
+        except Exception as e:
+            print(f"{src['name']}: kunde inte hämtas ({type(e).__name__})")
+    if not names:
+        sys.exit("Ingen tablå kunde hämtas.")
+    out.sort(key=lambda x: (x["s"], x["p"], x["c"]))
+    with open(OUT, "w", encoding="utf-8") as f:
+        json.dump({"updated": int(now), "countries": sorted(COUNTRIES), "providers": names, "items": out}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Källor: {', '.join(names)}  Sportsändningar: {len(out)}  -> {OUT}")
+
+
+def collect(src, pname, now):
     lo, hi = now - 4 * 3600, now + DAYS * 86400
-    chans, keep_ch, out, seen = {}, {}, [], set()
+    keep_ch, out, seen = {}, [], set()
     with open_xml(src) as f:
         for ev, el in ET.iterparse(f, events=("end",)):
             if el.tag == "channel":
@@ -87,12 +106,10 @@ def main():
                             key = (ch[1], s, t)
                             if key not in seen:
                                 seen.add(key)
-                                out.append({"c": ch[1], "cc": ch[0], "s": s, "e": e, "t": t[:140], "d": d[:160]})
+                                out.append({"c": ch[1], "cc": ch[0], "p": pname, "s": s, "e": e, "t": t[:140], "d": d[:160]})
                 el.clear()
-    out.sort(key=lambda x: (x["s"], x["c"]))
-    with open(OUT, "w", encoding="utf-8") as f:
-        json.dump({"updated": int(now), "countries": sorted(COUNTRIES), "items": out}, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"Kanaler: {len(keep_ch)}  Sportsändningar: {len(out)}  -> {OUT}")
+    print(f"{pname}: {len(keep_ch)} kanaler, {len(out)} sportsändningar")
+    return out
 
 
 if __name__ == "__main__":
