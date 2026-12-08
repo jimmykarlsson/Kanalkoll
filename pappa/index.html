@@ -67,7 +67,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v19</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v20</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -108,7 +108,7 @@ let EPG_CC=[];
 const ALIAS={sverige:'sweden',england:'england',spanien:'spain',tyskland:'germany',frankrike:'france',italien:'italy',norge:'norway',danmark:'denmark',finland:'finland',holland:'netherlands',nederländerna:'netherlands',portugal:'portugal',skottland:'scotland',schweiz:'switzerland',österrike:'austria',belgien:'belgium',polen:'poland',kroatien:'croatia'};
 const PROFILE=window.PROFILE||null,PRESET=window.PRESET||null;
 const KEY=PROFILE?'kanalkoll.'+PROFILE:'kanalkoll.v1';
-const DEF={countries:['SE','UK','US'],extra:[],teams:[],leagues:[],custom:{},widgets:[],names:[]};
+const DEF={showProv:false,countries:['SE','UK','US'],extra:[],teams:[],leagues:[],custom:{},widgets:[],names:[]};
 const INFO_TERMS={'swe.cup':'svenska cupen'};
 const TEAM_ALIAS={'manchester city':['man city','manchester city'],'manchester united':['man utd','man united','manchester united'],'tottenham hotspur':['tottenham','spurs'],
  'wolverhampton wanderers':['wolves','wolverhampton'],'paris saint-germain':['psg','paris sg','paris saint'],'internazionale':['inter'],'inter milan':['inter'],'bayern munich':['bayern'],
@@ -197,8 +197,8 @@ function epgFor(ev){if(epgCache.has(ev.id))return epgCache.get(ev.id);
 async function loadEpg(){try{const r=await fetch('epg.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
  EPG=(d.items||[]).filter(p=>!/talk ?sport|radio|\bfm\b/i.test(p.c)).map(p=>{const dd=String(p.d||'').replace(/<[^>]*>?/g,' ');return {...p,d:dd,xt:fold(p.t),x:fold(p.t+' '+dd)}});EPG_AT=d.updated||0;epgCache.clear();exCache.clear();CLAIM=null;GUSE=null;
  EPG_CC=d.countries||[];}catch(e){}}
-function provRows(cc,ps){if(PRESET)return simpleRow(cc,{names:ps.map(p=>p.c),byP:ps});const by=new Map();for(const p of ps){const k=(p.p==='Tablå'?'saknas i din IPTV':(p.p||'IPTV'))+(p.guess?((guseMap().get(p.gk||p.c+'|'+p.s)||0)>1?' · osäker, flera matcher samtidigt':' · trolig'):'');if(!by.has(k))by.set(k,new Set());by.get(k).add(p.c)}
- return [...by].map(([pv,set])=>`<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${[...set].map(x=>`<button class="chip" data-copy="${esc(x)}">${esc(x)}</button>`).join('')}<span class="chip src">${esc(pv)}</span></div></div>`).join('')}
+function provRows(cc,ps){if(PRESET)return simpleRow(cc,{names:ps.map(p=>p.c),byP:ps});const by=new Map();for(const p of ps){const gl=p.guess?((guseMap().get(p.gk||p.c+'|'+p.s)||0)>1?'osäker, flera matcher samtidigt':'trolig'):'';const k=p.p==='Tablå'?['saknas i din IPTV',gl].filter(Boolean).join(' · '):S.showProv?[(p.p||'IPTV'),gl].filter(Boolean).join(' · '):gl;if(!by.has(k))by.set(k,new Set());by.get(k).add(p.c)}
+ return [...by].map(([pv,set])=>`<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${[...set].map(x=>`<button class="chip" data-copy="${esc(x)}">${esc(x)}</button>`).join('')}${pv?`<span class="chip src">${esc(pv)}</span>`:''}</div></div>`).join('')}
 function groupProgs(ps){const m=new Map();for(const p of ps){const k=Math.round(p.s/900)+'|'+fold(p.t).replace(/[^a-z0-9]/g,'').slice(0,40);if(!m.has(k))m.set(k,{t:new Date(p.s*1000),title:p.t,d:p.d,ps:[]});m.get(k).ps.push(p)}return [...m.values()].sort((a,b)=>a.t-b.t)}
 function progHTML(g){
  const rows=S.countries.map(cc=>{const ps=g.ps.filter(p=>p.cc===cc);return ps.length?provRows(cc,ps):''}).join('');
@@ -322,7 +322,8 @@ function vInst(){
  const opts=`<option value="__all" ${pickLg==='__all'?'selected':''}>Sök bland alla lag</option>`+[...LEAGUES,LG.shl,LG.hockeyallsvenskan].map(l=>`<option value="${esc(l.k)}" ${l.k===pickLg?'selected':''}>${esc(l.n)}</option>`).join('');
  const ccs=S.countries;
  const rows=[...LEAGUES,...INFO_ONLY].map(l=>`<tr><td><b>${esc(l.n)}</b></td>${ccs.map(c=>`<td><input data-chan="${esc(l.k+'|'+c)}" value="${esc(S.custom[l.k+'|'+c]||'')}" placeholder="${esc((RIGHTS[c]||{})[l.k]||(c==='US'?'från ESPN':'okänd'))}" aria-label="${esc(l.n+' '+c)}"></td>`).join('')}</tr>`).join('');
- return `<h2>Länder</h2><div class="toggles">${cs}</div>
+ return `<h2>Visning</h2><div class="toggles"><label class="tg"><input type="checkbox" id="showprov" ${S.showProv?'checked':''}>Visa IPTV-källa (IPTV 1 / IPTV 2)</label></div>
+ <h2>Länder</h2><div class="toggles">${cs}</div>
  <p class="note">Länderna kommer från landskoden i dina IPTV-kanalers namn, t.ex. "DK: TV2 Sport". Vilka länder som hämtas styrs av variabeln COUNTRIES i GitHub, just nu SE, UK, US, DK och NO.</p>
  <h2>Favoritlag</h2><div class="list">${favs}</div>
  <div class="row" style="margin-top:10px"><select id="plg">${opts}</select><input id="pq" placeholder="Filtrera lag" value="${esc(pickQ)}"></div><div class="picker" id="picker">${pickerHTML()}</div>
@@ -399,6 +400,7 @@ document.addEventListener('click',async ev=>{
 });
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.dataset.country){const c=t.dataset.country;S.countries=t.checked?[...S.countries,c]:S.countries.filter(x=>x!==c);save();route()}
+ else if(t.id==='showprov'){S.showProv=t.checked;save();toast(t.checked?'IPTV-källa visas':'IPTV-källa dold')}
  else if(t.dataset.league){const k=t.dataset.league;S.leagues=t.checked?[...S.leagues,k]:S.leagues.filter(x=>x!==k);save()}
  else if(t.dataset.chan){const v=t.value.trim();if(v)S.custom[t.dataset.chan]=v;else delete S.custom[t.dataset.chan];save();toast('Sparat')}
  else if(t.id==='plg'){pickLg=t.value;pickQ='';const p=$('#pq');if(p)p.value='';loadTeams()}
