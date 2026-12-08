@@ -1,8 +1,0 @@
-name: Testa gratis-EPG
-on: workflow_dispatch
-jobs:
-  probe:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: python scripts/probe_epg.py https://epgshare01.online/epgshare01/epg_ripper_UK1.xml.gz https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/UK_guide.xml.gz | head -150

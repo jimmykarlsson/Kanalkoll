@@ -34,6 +34,7 @@ jobs:
           IPTV2_USER: ${{ secrets.IPTV2_USER }}
           IPTV2_PASS: ${{ secrets.IPTV2_PASS }}
           IPTV_NAME: ${{ vars.IPTV_NAME }}
+          EXTRA_EPG: ${{ vars.EXTRA_EPG }}
           IPTV2_NAME: ${{ vars.IPTV2_NAME }}
           COUNTRIES: ${{ vars.COUNTRIES || 'SE,UK,US,DK,NO' }}
         run: python scripts/build_epg.py "" epg.json

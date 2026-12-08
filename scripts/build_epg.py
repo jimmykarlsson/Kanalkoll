@@ -70,14 +70,76 @@ def main():
             names.append(src["name"])
         except Exception as e:
             print(f"{src['name']}: kunde inte hämtas ({type(e).__name__})")
+    for spec in [x for x in (os.environ.get("EXTRA_EPG") or DEFAULT_EXTRA).split(";") if "=" in x]:
+        cc, url = spec.split("=", 1)
+        try:
+            o = collect_extra(url.strip(), cc.strip().upper(), now, chans)
+            out += o
+            print(f"Extra tablå {cc}: {len(o)} sportsändningar")
+        except Exception as e:
+            print(f"Extra tablå {cc}: kunde inte hämtas ({type(e).__name__})")
     if not names:
         sys.exit("Ingen tablå kunde hämtas.")
+    seen = set(); uniq = []
+    for x in out:
+        k = (x["c"], x["s"], x["t"])
+        if k not in seen:
+            seen.add(k); uniq.append(x)
+    out = uniq
     out.sort(key=lambda x: (x["s"], x["p"], x["c"]))
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump({"updated": int(now), "countries": sorted(COUNTRIES), "providers": names, "items": out}, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(os.path.dirname(OUT) or ".", "channels.json"), "w", encoding="utf-8") as f:
         json.dump(chans, f, ensure_ascii=False, separators=(",", ":"))
     print(f"Källor: {', '.join(names)}  Sportsändningar: {len(out)}  -> {OUT}")
+
+
+DEFAULT_EXTRA = "UK=https://epgshare01.online/epgshare01/epg_ripper_UK1.xml.gz"
+QUAL = re.compile(r"\b(uhd|fhd|hd|sd|4k|vip|hevc|h265|h264|raw|backup|1080p?|720p?|50fps|p50)\b", re.I)
+
+
+def cnorm(n):
+    n = PREFIX.sub("", n or "").lower()
+    n = re.sub(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*", " ", n)
+    n = QUAL.sub(" ", n)
+    n = re.sub(r"[^a-z0-9]", "", n.encode("ascii", "ignore").decode())
+    return n.replace("sports", "sport")
+
+
+def collect_extra(url, cc, now, chans):
+    """Gratis XMLTV (t.ex. epgshare01) med bättre titlar; kopplas till dina IPTV-kanaler via namnet."""
+    tmp = os.path.join(tempfile.gettempdir(), "extra_" + cc + ".xml")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Kanalkoll EPG)"})
+    with urllib.request.urlopen(req, timeout=300) as r, open(tmp, "wb") as f:
+        f.write(r.read())
+    mine = {}
+    for c in chans:
+        if c["cc"] == cc:
+            mine.setdefault(cnorm(c["c"]), []).append(c)
+    lo, hi = now - 4 * 3600, now + DAYS * 86400
+    ids, out = {}, []
+    with open_xml(tmp) as f:
+        for ev, el in ET.iterparse(f, events=("end",)):
+            if el.tag == "channel":
+                name = (el.findtext("display-name") or "").strip()
+                if SPORTCHAN.search(name):
+                    ids[el.get("id")] = name
+                el.clear()
+            elif el.tag == "programme":
+                name = ids.get(el.get("channel"))
+                if name:
+                    try:
+                        s, e = parse_time(el.get("start", "")), parse_time(el.get("stop", "") or el.get("start", ""))
+                    except ValueError:
+                        s = e = 0
+                    if lo <= s <= hi:
+                        t = (el.findtext("title") or "").strip()
+                        d = re.sub(r"<[^>]*>?", " ", el.findtext("desc") or "").strip()
+                        targets = mine.get(cnorm(name)) or [{"c": f"{cc}: {name}", "p": "Tablå"}]
+                        for m in targets:
+                            out.append({"c": m["c"], "cc": cc, "p": m["p"], "s": s, "e": e, "t": t[:140], "d": d[:200]})
+                el.clear()
+    return out
 
 
 def collect(src, pname, now):
