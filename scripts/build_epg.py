@@ -122,7 +122,7 @@ def collect_extra(url, cc, now, chans):
         for ev, el in ET.iterparse(f, events=("end",)):
             if el.tag == "channel":
                 name = (el.findtext("display-name") or "").strip()
-                if SPORTCHAN.search(name):
+                if SPORTCHAN.search(name) and not re.match(r"(NFL|NBA|NHL|MLB|MLS|NCAA[A-Z]*)\s*[-:]\s", name):
                     ids[el.get("id")] = name
                 el.clear()
             elif el.tag == "programme":
@@ -135,6 +135,8 @@ def collect_extra(url, cc, now, chans):
                     if lo <= s <= hi:
                         t = (el.findtext("title") or "").strip()
                         d = re.sub(r"<[^>]*>?", " ", el.findtext("desc") or "").strip()
+                        if re.match(r"next game|no game|off ?air", t, re.I):
+                            el.clear(); continue
                         targets = mine.get(cnorm(name)) or [{"c": f"{cc}: {name}", "p": "Tablå"}]
                         for m in targets:
                             out.append({"c": m["c"], "cc": cc, "p": m["p"], "s": s, "e": e, "t": t[:140], "d": d[:200]})
