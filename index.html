@@ -64,7 +64,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v24</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v25</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -173,7 +173,10 @@ const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 const norm=t=>{t=fold(t).trim();return ALIAS[t]||t};
 const SV=Object.fromEntries(Object.entries(ALIAS).map(([k,v])=>[v,fold(k)]));
 function keys(name){const n=fold(name);if(TEAM_ALIAS[n])return TEAM_ALIAS[n];
- const w=n.split(/[^a-z0-9]+/).filter(x=>x.length>=4&&!STOP.has(x));const k=w.length?w:[n];if(SV[n])k.push(SV[n]);return k}
+ const parts=n.split(/[^a-z0-9]+/).filter(Boolean);const w=parts.filter(x=>(x.length>=4&&!STOP.has(x))||(x.length===3&&!STOP3.has(x)&&parts.length>1));
+ const k=w.length?w:[n];for(const x of w)if(CITY_SV[x])k.push(CITY_SV[x]);if(SV[n])k.push(SV[n]);return k}
+const STOP3=new Set(['afc','cfc','sfc','ssc','fcs','sco','cdf','rcd','sad','ufc','vfb','vfl','tsg','fsv','spvgg','ifk','fbk','hif','bif','sif','gif','oif','kfum','spa','sac','rsc','krc','kaa','kas','rcs']);
+const CITY_SV={athens:'aten',copenhagen:'kopenhamn',kobenhavn:'kopenhamn',lisbon:'lissabon',rome:'rom',moscow:'moskva',prague:'prag',belgrade:'belgrad',bruges:'brugge',milan:'milano',naples:'napoli',munich:'munchen',cologne:'koln',seville:'sevilla',warsaw:'warszawa',vienna:'wien',bucharest:'bukarest',istanbul:'istanbul',piraeus:'pireus',salonika:'thessaloniki'};
 const KRE=new Map();const kre=x=>{let r=KRE.get(x);if(!r){r=new RegExp('(^|[^a-z0-9])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z0-9]|$)');KRE.set(x,r)}return r};
 const hasK=(txt,k)=>k.some(x=>kre(x).test(txt));
 const epgCache=new Map();
@@ -268,7 +271,7 @@ const pretty=n=>String(n).replace(/^\s*\|?[A-Z]{2,3}\s*[:|]\s*/,'').replace(/\[[
 const viasat=n=>String(n).replace(/^V\s+(?=Sport|Fotboll|Ultra|Hockey|Film|Series)/i,'Viasat ').replace(/^V SPORT/i,'Viasat Sport');
 const STREAM=/paramount\+|peacock|espn\+|^espn plus|\bmax\b|hbo max|prime video|amazon|dazn|^viaplay( se)?$|viaplay se|allente|disney\+|tv4 play|telia play|apple tv|fubo|sling|youtube|netflix|discovery\+|c more|ruutu|tv 2 play|strim|dr tv|nrk tv|svt play/i;
 function simpleRow(cc,c){let list=(c.head?c.head:c.names.map(pretty)).flatMap(n=>String(n).split(/\s*[\/·]\s*/)).map(viasat);const seen=new Set();list=list.filter(n=>{const k=chNorm(n).replace(/sports/g,'sport');if(!k||seen.has(k))return false;seen.add(k);return true});
- const lin=list.filter(n=>!STREAM.test(n)),str=list.filter(n=>STREAM.test(n));if(!lin.length&&str.length)return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names"><span class="chip src">endast streaming: ${esc(str.join(', '))}</span></div></div>`;list=lin;
+ const lin=list.filter(n=>!STREAM.test(n)),str=[...new Set(list.filter(n=>STREAM.test(n)&&!/allente|telia|tele2|boxer|com ?hem|canal digital|riks ?tv|yousee|stofa/i.test(n)).map(n=>n.replace(/^viaplay\s+(se|sverige|dk|no)$/i,'Viaplay').replace(/^disney\+\s+\w+$/i,'Disney+')))];if(!lin.length&&str.length)return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names"><span class="chip src">endast streaming: ${esc(str.join(', '))}</span></div></div>`;list=lin;
  if(!list.length)return '';const NUM=(PRESET&&PRESET.numbers)||{};const bp=(c.byP||[]).filter(p=>p.p!=='Tablå'||!(c.byP||[]).some(q=>q.p!=='Tablå'));const guess=bp.length&&bp.every(p=>p.guess);const multi=guess&&bp.some(p=>(guseMap().get(p.gk||p.c+'|'+p.s)||0)>1);
  return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${list.map(n=>{const no=NUM[chNorm(n)];return `${PRESET?`<span class="chip">`:`<button class="chip" data-copy="${esc(n)}">`}${esc(n)}${no?` <b>· kanal ${esc(no)}</b>`:''}${PRESET?'</span>':'</button>'}`}).join('')}${guess?`<span class="chip src">${multi?'osäker, flera matcher samtidigt':'trolig'}</span>`:''}</div></div>`}
 function tvmEvents(){const w=((PRESET&&PRESET.tvmWatch)||[]).map(fold);if(!w.length)return [];
