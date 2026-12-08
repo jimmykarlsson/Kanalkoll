@@ -67,7 +67,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v22</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v23</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -268,7 +268,9 @@ function dayLabel(t){const a=new Date();a.setHours(0,0,0,0);const b=new Date(t);
  return n===0?'Idag':n===1?'Imorgon':t.toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase())}
 const pretty=n=>String(n).replace(/^\s*\|?[A-Z]{2,3}\s*[:|]\s*/,'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').replace(/\b(UHD|FHD|HD|SD|4K|VIP|HEVC|H265|RAW|50fps|1080p?)\b/gi,' ').replace(/\*[^*]*\*/g,' ').replace(/[\u02b0-\u02ff\u1d00-\u1dbf\u2c7c\u2c7d\u2070-\u209f\ua700-\ua71f]+/g,' ').replace(/\s+/g,' ').trim();
 const viasat=n=>String(n).replace(/^V\s+(?=Sport|Fotboll|Ultra|Hockey|Film|Series)/i,'Viasat ').replace(/^V SPORT/i,'Viasat Sport');
+const STREAM=/paramount\+|peacock|espn\+|^espn plus|\bmax\b|hbo max|prime video|amazon|dazn|^viaplay( se)?$|viaplay se|allente|disney\+|tv4 play|telia play|apple tv|fubo|sling|youtube|netflix|discovery\+|c more|ruutu|tv 2 play|strim|dr tv|nrk tv|svt play/i;
 function simpleRow(cc,c){let list=(c.head?c.head:c.names.map(pretty)).flatMap(n=>String(n).split(/\s*[\/·]\s*/)).map(n=>PRESET?viasat(n):n);const seen=new Set();list=list.filter(n=>{const k=chNorm(n).replace(/sports/g,'sport');if(!k||seen.has(k))return false;seen.add(k);return true});
+ const lin=list.filter(n=>!STREAM.test(n)),str=list.filter(n=>STREAM.test(n));if(!lin.length&&str.length)return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names"><span class="chip src">endast streaming: ${esc(str.join(', '))}</span></div></div>`;list=lin;
  if(!list.length)return '';const NUM=(PRESET&&PRESET.numbers)||{};const bp=(c.byP||[]).filter(p=>p.p!=='Tablå'||!(c.byP||[]).some(q=>q.p!=='Tablå'));const guess=bp.length&&bp.every(p=>p.guess);const multi=guess&&bp.some(p=>(guseMap().get(p.gk||p.c+'|'+p.s)||0)>1);
  return `<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${list.map(n=>{const no=NUM[chNorm(n)];return `${PRESET?`<span class="chip">`:`<button class="chip" data-copy="${esc(n)}">`}${esc(n)}${no?` <b>· kanal ${esc(no)}</b>`:''}${PRESET?'</span>':'</button>'}`}).join('')}${guess?`<span class="chip src">${multi?'osäker, flera matcher samtidigt':'trolig'}</span>`:''}</div></div>`}
 function tvmEvents(){const w=((PRESET&&PRESET.tvmWatch)||[]).map(fold);if(!w.length)return [];

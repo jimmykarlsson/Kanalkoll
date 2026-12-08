@@ -94,7 +94,7 @@ def main():
     print(f"Källor: {', '.join(names)}  Sportsändningar: {len(out)}  -> {OUT}")
 
 
-DEFAULT_EXTRA = "UK=https://epgshare01.online/epgshare01/epg_ripper_UK1.xml.gz"
+DEFAULT_EXTRA = "UK=https://epgshare01.online/epgshare01/epg_ripper_UK1.xml.gz;US=https://epgshare01.online/epgshare01/epg_ripper_US_SPORTS1.xml.gz"
 QUAL = re.compile(r"\b(uhd|fhd|hd|sd|4k|vip|hevc|h265|h264|raw|backup|1080p?|720p?|50fps|p50)\b", re.I)
 
 
