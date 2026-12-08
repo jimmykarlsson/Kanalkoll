@@ -67,7 +67,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v21</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v22</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -147,10 +147,12 @@ function readTvm(doc){const out=[];gatherCh();const CH=TVCH,ANY=TVANY;
 function dumpTvm(doc){const cls=new Set();doc.querySelectorAll('[class]').forEach(e=>String(e.className).split(/\s+/).forEach(c=>{if(/event|time|partic|channel|team|match/i.test(c))cls.add(c)}));
  const t=doc.querySelector('[title]');let el=t;for(let i=0;i<5&&el&&el.parentElement;i++)el=el.parentElement;
  gatherCh();const T={chan:TVCH,any:TVANY};return 'Kanaler: '+Object.keys(T.chan||{}).length+' ('+Object.entries(T.chan||{}).slice(0,12).map(e=>e.join('=')).join(', ')+') övriga: '+Object.keys(T.any||{}).length+' ('+Object.entries(T.any||{}).slice(0,8).map(e=>e.join('=')).join(', ')+')\n\nKlasser: '+[...cls].slice(0,40).join(' ')+'\n\nExempel: '+(el?el.outerHTML.replace(/\s+/g,' ').slice(0,1500):'inga [title]')}
-function harvest(){const W=allWidgets();if(!W.length)return;let box=$('#wgh');if(!box){box=document.createElement('div');box.id='wgh';box.setAttribute('aria-hidden','true');box.style.cssText='position:fixed;left:0;top:0;width:420px;height:100vh;overflow:hidden;opacity:0;pointer-events:none;z-index:-1';document.body.appendChild(box)}
+let TVM_DONE=false;const TVM_GOT=new Set();
+function tvmReady(){if(TVM_DONE)return;TVM_DONE=true;if(LOADED&&['','#matcher','#sok'].includes(location.hash))route()}
+function harvest(){const W=allWidgets();if(!W.length){TVM_DONE=true}else setTimeout(tvmReady,9000);if(!W.length)return;let box=$('#wgh');if(!box){box=document.createElement('div');box.id='wgh';box.setAttribute('aria-hidden','true');box.style.cssText='position:fixed;left:0;top:0;width:420px;height:100vh;overflow:hidden;opacity:0;pointer-events:none;z-index:-1';document.body.appendChild(box)}
  W.forEach((w,i)=>{if(box.querySelector(`[data-h="${i}"]`))return;const f=document.createElement('iframe');f.dataset.h=i;f.tabIndex=-1;f.style.cssText='width:420px;height:4000px;border:0';
   if(w.page)f.src=w.page;else f.srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+w.code+'</body></html>';box.appendChild(f);let n=0,last=0;
-  const poll=()=>{let rows=[];try{rows=readTvm(f.contentDocument)}catch(e){}if(rows.length&&rows.length!==last){last=rows.length;const k=new Set(TVM.map(x=>x.k));TVM=TVM.concat(rows.filter(x=>!k.has(x.k)));epgCache.clear();if(['','#matcher','#sok'].includes(location.hash)&&LOADED)route()}
+  const poll=()=>{let rows=[];try{rows=readTvm(f.contentDocument)}catch(e){}if(rows.length){TVM_GOT.add(i);if(TVM_GOT.size>=W.length)setTimeout(tvmReady,300)}if(rows.length&&rows.length!==last){last=rows.length;const k=new Set(TVM.map(x=>x.k));TVM=TVM.concat(rows.filter(x=>!k.has(x.k)));epgCache.clear();if(['','#matcher','#sok'].includes(location.hash)&&LOADED)route()}
    TVD[i]={name:w.name,n:rows.length,els:(()=>{try{return f.contentDocument.querySelectorAll('[class*="RoninSportWidget"]').length}catch(e){return -1}})()};showDiag();
    if(++n<30)setTimeout(poll,1500)};f.onload=()=>setTimeout(poll,1500)})}
 let TVD={};function showDiag(){const d=Object.values(TVD);const el=$('#tvd');const t='tvmatchen: '+d.map(x=>`${x.name} ${x.n} matcher`+(x.n?'':` (${x.els<0?'ej läsbar':x.els+' element'})`)).join(', ');if(el)el.textContent=t}
@@ -284,7 +286,7 @@ function matchHTML(e){
 }
 function listHTML(evs){let last='',out='';for(const e of evs){const l=dayLabel(e.t);if(l!==last){out+=`<div class="day">${esc(l)}</div>`;last=l}out+=matchHTML(e)}return out}
 function vMatcher(){
- if(!LOADED)return '<p class="empty">Hämtar matcher…</p>';
+ if(!LOADED||(!TVM_DONE&&S.countries.includes('SE')))return '<p class="empty">Hämtar matcher och kanaler…</p>';
  if(!S.teams.length&&!S.leagues.length&&!(S.names||[]).length)return `<h2>Välj dina favoriter</h2><p>Lägg till lag och ligor under Inställningar, så visas deras matcher här med kanal per land.</p><button class="btn" data-go="installningar">Lägg till favoriter</button>`;
  const evs=EVENTS.filter(isMine).concat(tvmEvents()).sort((a,b)=>a.t-b.t);
  const extra=extraProgs([...(S.names||[]),...S.leagues.filter(k=>INFO_TERMS[k]).map(k=>INFO_TERMS[k])],evs);
@@ -410,6 +412,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
  if(t.id==='pq'){pickQ=t.value;$('#picker').innerHTML=pickerHTML()}
 });
 if(PRESET){document.title=PRESET.title||document.title;const h=document.querySelector('h1');if(h&&PRESET.title)h.innerHTML=esc(PRESET.title.split(' ')[0])+' <b>'+esc(PRESET.title.split(' ').slice(1).join(' '))+'</b>';document.querySelectorAll('.tab[data-v="installningar"]').forEach(b=>b.remove())}
+setTimeout(tvmReady,10000);
 addEventListener('hashchange',route);
 route();fetchAll();
 setInterval(()=>{if(!SAMPLE&&location.hash!=='#installningar')fetchAll()},10*60*1000);
