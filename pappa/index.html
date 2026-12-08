@@ -67,7 +67,7 @@ textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:
 </head>
 <body>
 <div class="wrap">
-<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v17</div></header>
+<header><h1>Kanal<b>koll</b></h1><div class="status"><span id="status">Hämtar matcher…</span><br><span id="tvd">tvmatchen: laddar…</span> · v18</div></header>
 <div id="banner"></div>
 <main id="view"></main>
 </div>
@@ -182,7 +182,8 @@ const LGKEY={'eng.1':/premier league/,'esp.1':/la ?liga|spanska/,'ita.1':/serie 
  'uefa.champions':/champions league/,'uefa.europa':/europa league/,'uefa.europa.conf':/conference league/,'eng.fa':/fa.?cup/,'eng.league_cup':/carabao|league cup|ligacup/,
  'esp.copa_del_rey':/copa del rey|spanska cupen/,'ger.dfb_pokal':/dfb|pokal|tyska cupen/,'swe.1':/allsvenskan/,'swe.2':/superettan/,'nhl':/nhl/,'nfl':/nfl/,
  'uefa.nations':/nations league/,'shl':/\bshl\b/,'hockeyallsvenskan':/hockeyallsvenskan/,'uefa.euroq':/em-kval|euro.*qualif/,'fifa.friendly':/landskamp|friendly|vanskap/};
-const exCache=new Map();let CLAIM=null;
+const exCache=new Map();let CLAIM=null,GUSE=null;
+function guseMap(){if(!GUSE){GUSE=new Map();for(const e of EVENTS)for(const p of epgFor(e))if(p.guess){const k=p.c+'|'+p.s;GUSE.set(k,(GUSE.get(k)||0)+1)}}return GUSE}
 function exactFor(ev){if(exCache.has(ev.id))return exCache.get(ev.id);
  const t=ev.t/1000,hk=keys(ev.home.name),ak=keys(ev.away.name);
  const r=EPG.filter(p=>!HL.test(p.xt)&&p.s<=t+900&&p.e>=t+1800&&p.s>=t-14400&&(()=>{const h=hasK(p.x,hk),a=hasK(p.x,ak);return (h&&a)||((h||a)&&p.e-p.s>=5100)})());
@@ -194,9 +195,9 @@ function epgFor(ev){if(epgCache.has(ev.id))return epgCache.get(ev.id);
  if(kw){const ex=new Set(r.map(p=>p.c));const g=EPG.filter(p=>!ex.has(p.c)&&!CLAIM.has(p.c+'|'+p.s)&&!HL.test(p.x)&&kw.test(p.xt)&&p.s>=t-10800&&p.s<=t+600&&p.e>=t+5400&&(!haveCC.has(p.cc)||/\blive\b|action from|direkt/i.test(p.t+' '+(p.d||''))||p.e-p.s>=7200)).map(p=>({...p,guess:true}));r=r.concat(g)}
  epgCache.set(ev.id,r);return r}
 async function loadEpg(){try{const r=await fetch('epg.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
- EPG=(d.items||[]).filter(p=>!/talk ?sport|radio|\bfm\b/i.test(p.c)).map(p=>{const dd=String(p.d||'').replace(/<[^>]*>?/g,' ');return {...p,d:dd,xt:fold(p.t),x:fold(p.t+' '+dd)}});EPG_AT=d.updated||0;epgCache.clear();exCache.clear();CLAIM=null;
+ EPG=(d.items||[]).filter(p=>!/talk ?sport|radio|\bfm\b/i.test(p.c)).map(p=>{const dd=String(p.d||'').replace(/<[^>]*>?/g,' ');return {...p,d:dd,xt:fold(p.t),x:fold(p.t+' '+dd)}});EPG_AT=d.updated||0;epgCache.clear();exCache.clear();CLAIM=null;GUSE=null;
  EPG_CC=d.countries||[];}catch(e){}}
-function provRows(cc,ps){if(PRESET)return simpleRow(cc,{names:ps.map(p=>p.c),byP:ps});const by=new Map();for(const p of ps){const k=(p.p||'IPTV')+(p.guess?' · trolig':'');if(!by.has(k))by.set(k,new Set());by.get(k).add(p.c)}
+function provRows(cc,ps){if(PRESET)return simpleRow(cc,{names:ps.map(p=>p.c),byP:ps});const by=new Map();for(const p of ps){const k=(p.p||'IPTV')+(p.guess?((guseMap().get(p.gk||p.c+'|'+p.s)||0)>1?' · osäker, flera matcher samtidigt':' · trolig'):'');if(!by.has(k))by.set(k,new Set());by.get(k).add(p.c)}
  return [...by].map(([pv,set])=>`<div class="ch"><span class="cc" title="${esc(countryName(cc))}">${esc(cc)}</span><div class="names">${[...set].map(x=>`<button class="chip" data-copy="${esc(x)}">${esc(x)}</button>`).join('')}<span class="chip src">${esc(pv)}</span></div></div>`).join('')}
 function groupProgs(ps){const m=new Map();for(const p of ps){const k=Math.round(p.s/900)+'|'+fold(p.t).replace(/[^a-z0-9]/g,'').slice(0,40);if(!m.has(k))m.set(k,{t:new Date(p.s*1000),title:p.t,d:p.d,ps:[]});m.get(k).ps.push(p)}return [...m.values()].sort((a,b)=>a.t-b.t)}
 function progHTML(g){
@@ -213,7 +214,7 @@ function channels(ev,cc){
  if(cc==='SE'&&!ep.some(p=>!p.guess)){const tv=tvmChannels(ev);if(tv)return tv}
  if(ep.length&&ep.every(p=>p.guess)&&S.custom[ev.lg+'|'+cc])ep=[];
  if(ep.length){const n2=n=>chNorm(n).replace(/sports/g,'sport'),have=new Set(ep.map(p=>p.c));
-  for(const p of ep.slice()){const k=n2(p.c);for(const c of CHANS)if(c.cc===cc&&!have.has(c.c)&&n2(c.c)===k){have.add(c.c);ep.push({c:c.c,cc,p:c.p,guess:p.guess})}}
+  for(const p of ep.slice()){const k=n2(p.c);for(const c of CHANS)if(c.cc===cc&&!have.has(c.c)&&n2(c.c)===k){have.add(c.c);ep.push({c:c.c,cc,p:c.p,guess:p.guess,gk:p.gk||p.c+'|'+p.s})}}
   return {names:[...have],src:[...new Set(ep.map(p=>p.p||'IPTV'))].join(' + '),byP:ep}}
  const o=S.custom[ev.lg+'|'+cc];
  if(o)return {names:o.split(/\s*[\/·]\s*/),src:'egen'};
