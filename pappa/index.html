@@ -335,7 +335,7 @@ function vInst(){
  const rows=[...LEAGUES,...INFO_ONLY].map(l=>`<tr><td><b>${esc(l.n)}</b></td>${ccs.map(c=>`<td><input data-chan="${esc(l.k+'|'+c)}" value="${esc(S.custom[l.k+'|'+c]||'')}" placeholder="${esc((RIGHTS[c]||{})[l.k]||(c==='US'?'från ESPN':'okänd'))}" aria-label="${esc(l.n+' '+c)}"></td>`).join('')}</tr>`).join('');
  return `<h2>Visning</h2><div class="toggles"><label class="tg"><input type="checkbox" id="showprov" ${S.showProv?'checked':''}>Visa IPTV-källa (IPTV 1 / IPTV 2)</label></div>
  <h2>Länder</h2><div class="toggles">${cs}</div>
- <p class="note">Länderna kommer från landskoden i dina IPTV-kanalers namn, t.ex. "DK: TV2 Sport". Vilka länder som hämtas styrs av variabeln COUNTRIES i GitHub, just nu SE, UK, US, DK och NO.</p>
+ <p class="note">Länderna kommer från landskoden i dina IPTV-kanalers namn, t.ex. "DK: TV2 Sport". Vilka länder som hämtas styrs av variabeln COUNTRIES i GitHub, just nu SE, UK, US, DK, NO och ES. Säg till om du vill ha fler.</p>
  <h2>Favoritlag</h2><div class="list">${favs}</div>
  <div class="row" style="margin-top:10px"><select id="plg">${opts}</select><input id="pq" placeholder="Filtrera lag" value="${esc(pickQ)}"></div><div class="picker" id="picker">${pickerHTML()}</div>
  <h2>Sökbevakningar</h2><p class="note">Ord som letas upp i din IPTV-tablå, t.ex. Frölunda, Modo eller SHL. Bra för lag som saknas ovan.</p>
