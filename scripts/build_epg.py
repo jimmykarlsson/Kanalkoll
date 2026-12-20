@@ -139,7 +139,7 @@ def collect_extra(url, cc, now, chans):
                             el.clear(); continue
                         targets = mine.get(cnorm(name)) or [{"c": f"{cc}: {name}", "p": "Tablå"}]
                         for m in targets:
-                            out.append({"c": m["c"], "cc": cc, "p": m["p"], "s": s, "e": e, "t": t[:140], "d": d[:200]})
+                            out.append({"c": m["c"], "cc": cc, "p": m["p"], "o": re.sub(r"\s+(HD|UHD|FHD|4K)$", "", name), "s": s, "e": e, "t": t[:140], "d": d[:200]})
                 el.clear()
     return out
 
